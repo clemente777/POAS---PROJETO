@@ -1,6 +1,6 @@
 import './Dashboard.css'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 
 import api from '../../services/api'
@@ -26,16 +26,11 @@ function Dashboard() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
-  useEffect(() => {
-    if (usuario) {
-      carregarDashboard()
-    }
-  }, [usuario])
-
-  async function carregarDashboard() {
+  const carregarDashboard = useCallback(async () => {
     const endpoint = ENDPOINT_POR_PERFIL[usuario?.perfil]
 
     if (!endpoint) {
+      await Promise.resolve()
       setDados({})
       setCarregando(false)
       return
@@ -51,7 +46,45 @@ function Dashboard() {
     } finally {
       setCarregando(false)
     }
-  }
+  }, [usuario?.perfil])
+
+  useEffect(() => {
+    let ignorar = false
+
+    async function buscarDashboard() {
+      const endpoint = ENDPOINT_POR_PERFIL[usuario?.perfil]
+
+      if (!endpoint) {
+        await Promise.resolve()
+        if (!ignorar) {
+          setDados({})
+          setCarregando(false)
+        }
+        return
+      }
+
+      try {
+        const resposta = await api.get(endpoint)
+        if (!ignorar) {
+          setDados(resposta.data)
+          setErro('')
+        }
+      } catch (error) {
+        if (!ignorar) {
+          console.error(error)
+          setErro('Erro ao carregar o Dashboard.')
+        }
+      } finally {
+        if (!ignorar) setCarregando(false)
+      }
+    }
+
+    if (usuario) buscarDashboard()
+
+    return () => {
+      ignorar = true
+    }
+  }, [usuario])
 
   if (carregando) {
     return <div className="loading-dashboard">Carregando dashboard...</div>

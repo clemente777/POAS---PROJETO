@@ -56,9 +56,6 @@ function Clientes() {
 
     let ignorar = false
 
-    setCarregando(true)
-    setErro('')
-
     api
       .get('/clientes/', {
         params: {

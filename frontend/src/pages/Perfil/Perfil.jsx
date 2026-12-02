@@ -44,31 +44,38 @@ function Perfil() {
   const ehCliente = usuario?.perfil === 'Cliente'
 
   useEffect(() => {
-    carregarPerfil()
-  }, [])
+    let ignorar = false
 
-  async function carregarPerfil() {
-    try {
-      setCarregando(true)
-      setErro('')
+    async function buscarPerfil() {
+      try {
+        const resposta = await api.get('/usuarios/me')
+        if (ignorar) return
 
-      const resposta = await api.get('/usuarios/me')
-
-      setPerfil(resposta.data)
-
-      setFormulario({
-        nome: resposta.data.nome || '',
-        email: resposta.data.email || '',
-        cpf: resposta.data.cpf || '',
-        telefone: resposta.data.telefone || '',
-        endereco: resposta.data.endereco || '',
-      })
-    } catch (error) {
-      setErro(error.response?.data?.detail || 'Não foi possível carregar seu perfil.')
-    } finally {
-      setCarregando(false)
+        setPerfil(resposta.data)
+        setFormulario({
+          nome: resposta.data.nome || '',
+          email: resposta.data.email || '',
+          cpf: resposta.data.cpf || '',
+          telefone: resposta.data.telefone || '',
+          endereco: resposta.data.endereco || '',
+        })
+      } catch (error) {
+        if (!ignorar) {
+          setErro(
+            error.response?.data?.detail || 'Não foi possível carregar seu perfil.'
+          )
+        }
+      } finally {
+        if (!ignorar) setCarregando(false)
+      }
     }
-  }
+
+    buscarPerfil()
+
+    return () => {
+      ignorar = true
+    }
+  }, [])
 
   function atualizarCampo(event) {
     const { name, value } = event.target

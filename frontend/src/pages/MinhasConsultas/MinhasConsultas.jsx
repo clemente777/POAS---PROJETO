@@ -211,15 +211,18 @@ function MinhasConsultas() {
 
   const [searchParams, setSearchParams] = useSearchParams()
 
+  const abrirAgendamentoPelaUrl =
+    searchParams.get('agendar') === '1' && !carregandoAnimais && animais.length > 0
+
   useEffect(() => {
     if (searchParams.get('agendar') !== '1' || carregandoAnimais) return
-
-    if (animais.length > 0) {
-      setModalNovo(true)
-    }
-
-    setSearchParams({}, { replace: true })
+    if (animais.length === 0) setSearchParams({}, { replace: true })
   }, [searchParams, carregandoAnimais, animais.length, setSearchParams])
+
+  function fecharModalNovo() {
+    setModalNovo(false)
+    if (searchParams.has('agendar')) setSearchParams({}, { replace: true })
+  }
 
   const temFiltro = Boolean(status || buscaAplicada)
   const semAnimais = !carregandoAnimais && !erroAnimais && animais.length === 0
@@ -416,10 +419,10 @@ function MinhasConsultas() {
         </div>
       </main>
 
-      {modalNovo && (
+      {(modalNovo || abrirAgendamentoPelaUrl) && (
         <ConsultaFormModal
           animais={animais}
-          onClose={() => setModalNovo(false)}
+          onClose={fecharModalNovo}
           onSalvo={salvouConsulta}
         />
       )}

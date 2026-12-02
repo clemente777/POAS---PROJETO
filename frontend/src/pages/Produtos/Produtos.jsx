@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import {
   Search,
@@ -55,36 +55,63 @@ function Produtos() {
   const [formulario, setFormulario] = useState(FORM_INICIAL)
   const [salvando, setSalvando] = useState(false)
 
-  async function carregarProdutos() {
-    setCarregando(true)
-    setErro('')
+  const carregarProdutos = useCallback(
+    async ({ atualizarCarregamento = true } = {}) => {
+      if (atualizarCarregamento) setCarregando(true)
+      setErro('')
 
-    try {
-      const resposta = await api.get('/produtos/', {
-        params: {
-          skip: 0,
-          limit: 100,
-          ...(ehCliente ? { em_estoque: true } : {}),
-          sort_by: 'nome',
-          order: 'asc',
-        },
-      })
+      try {
+        const resposta = await api.get('/produtos/', {
+          params: {
+            skip: 0,
+            limit: 100,
+            ...(ehCliente ? { em_estoque: true } : {}),
+            sort_by: 'nome',
+            order: 'asc',
+          },
+        })
 
-      setProdutos(resposta.data)
-    } catch (error) {
-      setErro(tratarErro(error).mensagem)
-    } finally {
-      setCarregando(false)
-    }
-  }
+        setProdutos(resposta.data)
+      } catch (error) {
+        setErro(tratarErro(error).mensagem)
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [ehCliente]
+  )
 
   useEffect(() => {
-    if (acessoPermitido) {
-      carregarProdutos()
-    } else {
-      setCarregando(false)
+    if (!acessoPermitido) return
+
+    let ignorar = false
+
+    async function buscarProdutos() {
+      try {
+        const resposta = await api.get('/produtos/', {
+          params: {
+            skip: 0,
+            limit: 100,
+            ...(ehCliente ? { em_estoque: true } : {}),
+            sort_by: 'nome',
+            order: 'asc',
+          },
+        })
+
+        if (!ignorar) setProdutos(resposta.data)
+      } catch (error) {
+        if (!ignorar) setErro(tratarErro(error).mensagem)
+      } finally {
+        if (!ignorar) setCarregando(false)
+      }
     }
-  }, [acessoPermitido])
+
+    buscarProdutos()
+
+    return () => {
+      ignorar = true
+    }
+  }, [acessoPermitido, ehCliente])
 
   if (!usuario) {
     return <Navigate to="/login" replace />

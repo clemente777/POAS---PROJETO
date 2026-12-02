@@ -50,43 +50,41 @@ function MeusAnimais() {
   const [erroExclusao, setErroExclusao] = useState('')
 
   useEffect(() => {
-    if (!usuario?.email) {
-      setMeuCliente(null)
-      setErroCliente('Não foi possível identificar o usuário conectado.')
-      setCarregandoCliente(false)
-      return
-    }
+    if (!usuario?.email) return
 
-    setCarregandoCliente(true)
-    setErroCliente('')
+    let ignorar = false
 
-    api
-      .get('/clientes/', {
-        params: { email: usuario.email, limit: 1 },
-      })
-      .then((res) => {
+    async function buscarCliente() {
+      try {
+        const res = await api.get('/clientes/', {
+          params: { email: usuario.email, limit: 1 },
+        })
+
+        if (ignorar) return
+
         const clientes = Array.isArray(res.data)
           ? res.data
           : res.data?.items || res.data?.clientes || []
-
         const encontrado =
           clientes.find((cliente) => cliente.email === usuario.email) || clientes[0]
 
-        if (encontrado) {
-          setMeuCliente(encontrado)
-          setErroCliente('')
-        } else {
+        setMeuCliente(encontrado || null)
+        setErroCliente(encontrado ? '' : 'Não encontramos seu cadastro de cliente.')
+      } catch {
+        if (!ignorar) {
           setMeuCliente(null)
-          setErroCliente('Não encontramos seu cadastro de cliente.')
+          setErroCliente('Não foi possível carregar seus dados.')
         }
-      })
-      .catch(() => {
-        setMeuCliente(null)
-        setErroCliente('Não foi possível carregar seus dados.')
-      })
-      .finally(() => {
-        setCarregandoCliente(false)
-      })
+      } finally {
+        if (!ignorar) setCarregandoCliente(false)
+      }
+    }
+
+    buscarCliente()
+
+    return () => {
+      ignorar = true
+    }
   }, [usuario?.email])
 
   const carregarAnimais = useCallback(async () => {
@@ -121,8 +119,49 @@ function MeusAnimais() {
   }, [pagina, buscaAplicada, ordem])
 
   useEffect(() => {
-    carregarAnimais()
-  }, [carregarAnimais])
+    let ignorar = false
+
+    async function buscarAnimais() {
+      try {
+        const res = await api.get('/animais/', {
+          params: {
+            pagina,
+            limite: LIMITE_POR_PAGINA,
+            nome: buscaAplicada || undefined,
+            ordem,
+          },
+        })
+
+        if (ignorar) return
+
+        const dados = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data?.items)
+            ? res.data.items
+            : Array.isArray(res.data?.animais)
+              ? res.data.animais
+              : []
+
+        setAnimais(dados)
+        setErro('')
+      } catch (err) {
+        if (!ignorar) {
+          setAnimais([])
+          setErro(
+            err?.response?.data?.detail || 'Não foi possível carregar seus animais.'
+          )
+        }
+      } finally {
+        if (!ignorar) setCarregando(false)
+      }
+    }
+
+    buscarAnimais()
+
+    return () => {
+      ignorar = true
+    }
+  }, [pagina, buscaAplicada, ordem])
 
   function handleBuscar(e) {
     e.preventDefault()
@@ -192,7 +231,11 @@ function MeusAnimais() {
           </button>
         </header>
 
-        {erroCliente && <p className="animais-erro">{erroCliente}</p>}
+        {(erroCliente || !usuario?.email) && (
+          <p className="animais-erro">
+            {erroCliente || 'Não foi possível identificar o usuário conectado.'}
+          </p>
+        )}
 
         <div className="animais-toolbar">
           <form className="busca-form" onSubmit={handleBuscar}>
