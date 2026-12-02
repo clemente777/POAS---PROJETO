@@ -997,6 +997,91 @@ Os testes auxiliam na verificação do comportamento das funcionalidades, das re
 
 ---
 
+## 🧹 Qualidade e Padronização de Código
+
+O projeto utiliza ferramentas de análise estática e formatação para manter o código organizado, padronizado e de fácil manutenção.
+
+### Frontend
+
+O frontend utiliza **ESLint** e **Prettier**.
+
+| Ferramenta | Finalidade |
+|---|---|
+| ESLint | Identificar problemas e más práticas em JavaScript e React. |
+| Prettier | Padronizar automaticamente a formatação dos arquivos. |
+| eslint-plugin-react | Aplicar regras específicas para React. |
+| eslint-plugin-react-hooks | Verificar boas práticas na utilização dos Hooks. |
+| eslint-plugin-unused-imports | Identificar e remover imports não utilizados. |
+
+Comandos executados na pasta `frontend`:
+
+```bash
+# Verificar problemas no código
+npm run lint
+
+# Corrigir problemas corrigíveis pelo ESLint
+npm run lint:fix
+
+# Formatar os arquivos
+npm run format
+
+# Verificar a formatação
+npm run format:check
+
+# Verificar a compilação do frontend
+npm run build
+```
+
+### Backend
+
+O backend utiliza **Ruff** para análise estática e formatação do código Python.
+
+Comandos executados na raiz do projeto:
+
+```bash
+# Verificar problemas no código
+python -m ruff check backend tests
+
+# Corrigir problemas automaticamente
+python -m ruff check backend tests --fix
+
+# Formatar o código
+python -m ruff format backend tests
+
+# Verificar a formatação
+python -m ruff format --check backend tests
+```
+
+Essas ferramentas auxiliam na manutenção da consistência do código e na identificação antecipada de problemas.
+
+### Categorias de testes
+
+Os testes estão organizados em três categorias:
+
+| Categoria | Diretório | Objetivo |
+|---|---|---|
+| Unitários | `tests/unitarios/` | Verificar funções e regras de negócio isoladamente. |
+| Integração | `tests/integracao/` | Verificar a comunicação entre componentes e endpoints. |
+| Funcionais | `tests/funcionais/` | Verificar fluxos completos de utilização do sistema. |
+
+### Executar cada categoria
+
+```bash
+# Testes unitários
+python -m pytest tests/unitarios -v
+
+# Testes de integração
+python -m pytest tests/integracao -v
+
+# Testes funcionais
+python -m pytest tests/funcionais -v
+
+# Todos os testes
+python -m pytest -v
+```
+
+**Observação:** os testes de integração e funcionais que utilizam requisições HTTP externas precisam que o backend esteja em execução. Alguns testes funcionais também dependem de variáveis de ambiente específicas.
+ 
 ## 🛠️ Solução de Problemas
 
 ### 1. Erro ao conectar com o MySQL
