@@ -48,6 +48,8 @@ const Home = lazy(() => import('./pages/Home/Home'))
 // Autenticação e cadastro
 const Login = lazy(() => import('./pages/Login/Login'))
 const Cadastro = lazy(() => import('./pages/Cadastro/Cadastro'))
+const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha/EsqueciSenha'))
+const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha/RedefinirSenha'))
 
 // Painel administrativo e gerenciamento
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'))
@@ -94,6 +96,8 @@ function App() {
           {/* Autenticação e cadastro */}
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />
+          <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
 
           {/* Painel e gerenciamento de animais */}
           <Route path="/dashboard" element={<Dashboard />} />

@@ -1,11 +1,9 @@
-
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.database.database import create_db_and_tables
 from backend.database.seed import (
     criar_admin,
     criar_produtos_teste,
@@ -26,6 +24,7 @@ from backend.routes import (
     logout_routes,
     pedido_routes,
     produto_routes,
+    senha_routes,
     usuario_routes,
     vacina_routes,
 )
@@ -33,7 +32,6 @@ from backend.routes import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    create_db_and_tables()
     criar_admin()
     criar_produtos_teste()
 
@@ -84,6 +82,7 @@ app.include_router(dashboard_routes.router)
 app.include_router(aplicacao_vacina_routes.router)
 app.include_router(vacina_routes.router)
 app.include_router(pedido_routes.router)
+app.include_router(senha_routes.router)
 
 
 if __name__ == "__main__":

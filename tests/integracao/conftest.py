@@ -1,6 +1,8 @@
 import uuid
+
 import pytest
 import requests
+
 
 @pytest.fixture
 def http():
@@ -8,6 +10,7 @@ def http():
     s.headers.update({"Accept": "application/json"})
     yield s
     s.close()
+
 
 @pytest.fixture
 def email_unico():

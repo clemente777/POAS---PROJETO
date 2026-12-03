@@ -1,5 +1,6 @@
 import pytest
 
+
 @pytest.mark.funcional
 def test_cliente_autenticado_acessa_animais(api_url, cliente_http, token_cliente):
     response = cliente_http.get(
@@ -12,6 +13,7 @@ def test_cliente_autenticado_acessa_animais(api_url, cliente_http, token_cliente
         f"HTTP {response.status_code} - {response.text[:500]}"
     )
     assert isinstance(response.json(), (list, dict))
+
 
 @pytest.mark.funcional
 def test_cliente_autenticado_acessa_agendamentos(api_url, cliente_http, token_cliente):

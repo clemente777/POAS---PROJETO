@@ -103,7 +103,7 @@ function Login() {
           <div className="links">
             <a href="/cadastro">Criar conta</a>
 
-            <a href="#">Esqueci minha senha</a>
+            <a href="/esqueci-senha">Esqueci minha senha</a>
           </div>
         </div>
       </div>

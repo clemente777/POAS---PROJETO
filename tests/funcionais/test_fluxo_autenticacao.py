@@ -1,5 +1,6 @@
 import pytest
 
+
 @pytest.mark.funcional
 def test_fluxo_login_e_validacao_do_token(api_url, cliente_http, credenciais_cliente):
     response = cliente_http.post(

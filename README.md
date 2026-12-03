@@ -6,7 +6,7 @@ O **Petonline24h** oferece recursos para gerenciamento de usuários, clientes, a
 
 A aplicação utiliza uma arquitetura composta por uma API REST desenvolvida com **Python e FastAPI**, um frontend desenvolvido com **React e Vite** e um banco de dados **MySQL**.
 
-O projeto também conta com autenticação, controle de acesso por perfil, dashboard estatístico, interface responsiva e suporte a Progressive Web App (PWA), permitindo sua instalação em dispositivos compatíveis.
+O projeto também conta com autenticação, recuperação de senha por e-mail, controle de acesso por perfil, dashboard estatístico, interface responsiva e manifesto de Progressive Web App (PWA) para instalação em dispositivos compatíveis.
 
 ---
 
@@ -24,10 +24,12 @@ O projeto também conta com autenticação, controle de acesso por perfil, dashb
 - [Documentação da API](#-documentação-da-api)
 - [Funcionalidades](#-funcionalidades-do-sistema)
 - [Autenticação e Segurança](#-autenticação-e-segurança)
+- [Recuperação de Senha](#-recuperação-de-senha)
 - [Acesso pela Rede Local](#-acesso-pela-rede-local-computador-e-celular)
 - [Responsividade](#-responsividade-da-interface)
 - [Progressive Web App (PWA)](#-progressive-web-app-pwa)
 - [Testes Automatizados](#-testes-automatizados)
+- [Qualidade e Padronização de Código](#-qualidade-e-padronização-de-código)
 - [Solução de Problemas](#-solução-de-problemas)
 - [Cronograma](#-cronograma-do-projeto)
 - [Considerações Finais](#-considerações-finais)
@@ -57,6 +59,7 @@ Entre os principais objetivos estão:
 - Permitir o gerenciamento de carrinhos e pedidos.
 - Disponibilizar informações administrativas por meio de dashboards.
 - Garantir controle de acesso conforme o perfil do usuário.
+- Permitir que os usuários recuperem o acesso à conta por e-mail.
 - Permitir o acesso por computadores, celulares e tablets.
 - Oferecer a possibilidade de instalação como aplicativo web por meio de PWA.
 
@@ -78,6 +81,7 @@ Entre os principais objetivos estão:
 | Swagger/OpenAPI | Documentação e testes dos endpoints. |
 | Pytest | Execução de testes automatizados. |
 | Alembic | Gerenciamento de migrações do banco de dados. |
+| smtplib | Envio dos e-mails de recuperação de senha (SMTP). |
 
 ### Frontend
 
@@ -91,8 +95,8 @@ Entre os principais objetivos estão:
 | Recharts | Construção de gráficos estatísticos. |
 | Lucide React | Biblioteca de ícones. |
 | React Router | Gerenciamento das rotas da aplicação. |
-| vite-plugin-pwa | Integração dos recursos PWA com o Vite. |
-| Workbox | Geração e gerenciamento do cache do Service Worker. |
+| Leaflet / React Leaflet | Mapa da área de atendimento exibido na página inicial. |
+| vite-plugin-pwa | Instalado como dependência, mas ainda não configurado no `vite.config.js`. |
 
 ### Banco de Dados
 
@@ -204,6 +208,10 @@ POAS---PROJETO/
 │   │   └── implementations/
 │   └── ...
 │
+├── alembic/
+│   ├── env.py
+│   └── versions/
+│
 ├── frontend/
 │   ├── public/
 │   │   ├── apple-touch-icon.png
@@ -230,8 +238,11 @@ POAS---PROJETO/
 ├── tests/
 │
 ├── main.py
+├── alembic.ini
+├── pytest.ini
 ├── requirements.txt
 ├── README.md
+├── .env.example (modelo das variáveis de ambiente)
 └── .env (configuração local, não versionada)
 ```
 
@@ -305,22 +316,47 @@ pip install -r requirements.txt
 
 ### 5. Configurar as variáveis de ambiente
 
-O backend utiliza configurações externas para acessar o banco de dados e os recursos necessários à aplicação.
+O backend lê as configurações do arquivo `.env`, na raiz do projeto. Copie o modelo e preencha com os seus dados:
 
-Crie o arquivo `.env` na raiz do projeto, conforme as variáveis esperadas pela configuração do backend.
+```bash
+copy .env.example .env      # Windows (CMD)
+cp .env.example .env        # Linux / macOS / Git Bash
+```
 
-As informações devem corresponder à configuração utilizada no código, incluindo:
+Variáveis do banco de dados:
 
-- Endereço do servidor MySQL.
-- Porta do MySQL.
-- Nome do banco de dados.
-- Usuário do banco.
-- Senha do banco.
-- Chave secreta utilizada na autenticação, quando aplicável.
+```env
+DB_USER=root
+DB_PASSWORD=sua_senha
+DB_HOST=localhost
+DB_PORT=3306
+DB_DATABASE=veterinaria
+```
 
-**Importante:** não compartilhe credenciais reais e não envie o arquivo `.env` para o GitHub.
+Opcionalmente, `DATABASE_URL` substitui as cinco variáveis acima.
 
-O repositório deve utilizar um `.gitignore` para impedir o versionamento de arquivos de ambiente, credenciais e ambientes virtuais.
+Variáveis da recuperação de senha (veja a seção [Recuperação de Senha](#-recuperação-de-senha)):
+
+```env
+FRONTEND_URL=http://localhost:5173
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=seuemail@gmail.com
+SMTP_PASSWORD=senha_de_app_do_google
+SMTP_FROM=PetOnline 24h <seuemail@gmail.com>
+```
+
+`SMTP_USER` é a conta que envia as mensagens. No Gmail, `SMTP_PASSWORD` deve ser uma **senha de app**, e não a senha normal da conta. Use a porta `465` (SSL): algumas redes e antivírus bloqueiam a `587`. Sem `SMTP_HOST`, nenhum e-mail é enviado e o link de redefinição aparece no terminal do backend, o que serve para desenvolvimento.
+
+`FRONTEND_URL` é o endereço usado no link do e-mail. Para testar em outro aparelho, use o IP local do computador, por exemplo `http://192.168.1.50:5173`.
+
+**Chave do JWT:** atualmente a chave secreta (`SECRET_KEY`) está definida diretamente em `backend/auth/token.py`. Antes de qualquer uso em produção, ela deve ser movida para uma variável de ambiente e trocada por um valor longo e aleatório.
+
+**Importante:** o `.env` contém senhas. Não o envie para o GitHub. Ele está no `.gitignore`, mas, se já tiver sido versionado antes, é preciso removê-lo do controle de versão:
+
+```bash
+git rm --cached .env
+```
 
 ### 6. Iniciar o backend
 
@@ -351,14 +387,7 @@ O projeto utiliza MySQL para armazenar os dados da aplicação.
 ### Configuração inicial
 
 1. Instale e inicie o MySQL.
-2. Crie o banco de dados utilizado pelo projeto.
-3. Configure as credenciais no arquivo `.env`.
-4. Confira se a URL de conexão do SQLAlchemy está correta.
-5. Inicie o backend.
-
-O banco de dados utilizado na configuração do projeto é denominado `veterinaria`.
-
-Exemplo de criação, caso ainda não exista:
+2. Crie o banco de dados `veterinaria`, caso ainda não exista:
 
 ```sql
 CREATE DATABASE veterinaria
@@ -366,15 +395,41 @@ CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
 ```
 
-A estrutura das tabelas é gerenciada pela configuração de banco de dados e pelos modelos do backend.
+3. Configure `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` e `DB_DATABASE` no `.env`.
+4. Na raiz do projeto, com o ambiente virtual ativado, confira a revisão atual e o histórico das migrações:
 
-Caso o projeto esteja utilizando migrações Alembic, confira a configuração existente antes de executar as migrações:
+```bash
+alembic current
+alembic history
+```
+
+### Migrações com Alembic
+
+As tabelas são definidas pelos modelos em `backend/models/` e as alterações de estrutura ficam registradas em `alembic/versions/`.
+
+Para gerar uma migração a partir das diferenças entre os modelos e o banco:
+
+```bash
+alembic revision --autogenerate -m "descricao da alteracao"
+```
+
+Revise o arquivo gerado antes de aplicá-lo e confirme que ele contém apenas as operações esperadas. Para aplicar as migrações pendentes:
 
 ```bash
 alembic upgrade head
 ```
 
-**Atenção:** não execute comandos de criação ou alteração de tabelas indiscriminadamente em um banco que já contenha dados importantes.
+**Ordem recomendada:** execute `alembic upgrade head` **antes** de iniciar o backend.
+
+**Atenção:** o `main.py` também chama `Base.metadata.create_all()` ao iniciar. Isso pode criar tabelas ausentes sem atualizar a tabela de controle `alembic_version`. Em bancos existentes, confira `alembic current` e o estado real das tabelas antes de aplicar ou gerar migrações. Não apague nem recrie o banco para corrigir divergências sem preservar os dados.
+
+A migração da tabela `redefinicoes_senha` trata esse caso: se a tabela já existir, a criação é ignorada.
+
+Tabela relacionada à recuperação de senha:
+
+| Tabela | Finalidade |
+|---|---|
+| `redefinicoes_senha` | Guarda o hash dos links de recuperação, a validade e se já foram usados. |
 
 ---
 
@@ -522,6 +577,15 @@ Para encerrar o servidor, pressione `CTRL + C`.
 - Finalização de compras.
 - Registro de pedidos.
 
+### 🔑 Recuperação de Senha
+
+- Link "Esqueci minha senha" na tela de login.
+- Envio de link de redefinição por e-mail.
+- Link de uso único, com validade de 30 minutos.
+- Tela para criar a nova senha.
+
+Os detalhes estão na seção [Recuperação de Senha](#-recuperação-de-senha).
+
 ### 📊 Dashboard
 
 O sistema apresenta informações estatísticas para acompanhamento das atividades.
@@ -583,12 +647,87 @@ O sistema trabalha com os seguintes perfis:
 ### Outros recursos de segurança
 
 - Hash de senhas.
+- Recuperação de senha por e-mail com link de uso único.
+- Alteração de senha pelo usuário autenticado (`PUT /usuarios/me/senha`).
 - Validação dos dados recebidos.
 - Controle de permissões.
 - Proteção de rotas.
 - Encerramento de sessão.
 - Revogação de tokens, conforme a implementação do backend.
 - Separação entre autenticação e regras de negócio.
+
+---
+
+## 🔑 Recuperação de Senha
+
+Quem esquece a senha pode criar uma nova por conta própria, usando o e-mail cadastrado.
+
+### 1. Fluxo
+
+1. Na tela de login, o usuário clica em **Esqueci minha senha** (`/esqueci-senha`) e informa o e-mail.
+2. O backend gera um token aleatório, salva somente o hash dele e envia um link por e-mail.
+3. O usuário abre o link (`/redefinir-senha?token=...`). A tela confere se o link ainda é válido.
+4. O usuário informa a nova senha e a confirmação.
+5. O backend troca a senha, invalida o link e o usuário é levado de volta ao login.
+
+### 2. Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/senha/esqueci` | Recebe o e-mail e envia o link. Responde sempre com a mesma mensagem. |
+| `POST` | `/senha/validar-token` | Informa se o link ainda é válido (não usado e não expirado). |
+| `POST` | `/senha/redefinir` | Recebe o token e a nova senha e atualiza a senha do usuário. |
+
+### 3. Regras de segurança
+
+- O token é aleatório (`secrets.token_urlsafe`), de uso único e expira em 30 minutos.
+- Apenas o hash SHA-256 do token é gravado no banco (tabela `redefinicoes_senha`).
+- A resposta de `/senha/esqueci` é igual exista ou não o e-mail, para não revelar quem possui conta.
+- Um novo pedido invalida os links anteriores do mesmo usuário.
+- Há um intervalo mínimo de 60 segundos entre pedidos do mesmo usuário.
+- O e-mail é enviado em segundo plano; falhas de envio são registradas no terminal do backend.
+- A nova senha deve ter de 6 a 128 caracteres.
+
+**Limitação:** os tokens JWT de sessões já abertas continuam válidos até expirarem (60 minutos), mesmo depois da troca de senha.
+
+### 4. Configuração do envio de e-mail
+
+Defina as variáveis no `.env` e reinicie o backend:
+
+```env
+FRONTEND_URL=http://localhost:5173
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=seuemail@gmail.com
+SMTP_PASSWORD=senha_de_app_do_google
+SMTP_FROM=PetOnline 24h <seuemail@gmail.com>
+```
+
+| Variável | Descrição |
+|---|---|
+| `FRONTEND_URL` | Endereço do frontend usado para montar o link do e-mail. |
+| `SMTP_HOST` | Servidor SMTP. Se estiver vazio, **nenhum e-mail é enviado** e o link é mostrado no terminal do backend (modo desenvolvimento). |
+| `SMTP_PORT` | `465` usa SSL direto; outras portas (como `587`) usam STARTTLS. |
+| `SMTP_USER` / `SMTP_PASSWORD` | Credenciais da conta que envia os e-mails. |
+| `SMTP_FROM` | Remetente exibido (opcional). |
+| `SMTP_TLS` | Use `false` para desativar o STARTTLS em portas diferentes de 465 (opcional). |
+
+**Gmail:** `SMTP_PASSWORD` deve ser uma **senha de app**, e não a senha normal da conta. Ela é criada em Conta Google → Segurança → Verificação em duas etapas → Senhas de app.
+
+**Rede local:** ao testar pelo celular, `FRONTEND_URL` deve usar o IP do computador (por exemplo, `http://192.168.0.10:5173`), pois o link do e-mail é montado com esse endereço.
+
+### 5. Arquivos da funcionalidade
+
+| Camada | Arquivo |
+|---|---|
+| Modelo | `backend/models/redefinicao_senha_model.py` |
+| Repositório | `backend/repositories/redefinicao_senha_repository.py` |
+| Serviço | `backend/services/implementations/redefinicao_senha_service_impl.py` |
+| E-mail | `backend/services/implementations/email_service_impl.py` |
+| Schemas | `backend/schemas/redefinicao_senha_schema.py` |
+| Rotas | `backend/routes/senha_routes.py` |
+| Migração | `alembic/versions/b7c1d2e3f405_cria_tabela_redefinicoes_senha.py` |
+| Telas | `frontend/src/pages/EsqueciSenha/` e `frontend/src/pages/RedefinirSenha/` |
 
 ---
 
@@ -647,6 +786,8 @@ allow_origins=[
 Substitua `IP_DO_COMPUTADOR` pelo endereço IPv4 atual do computador.
 
 A lista deve ser compatível com a configuração real do CORS no projeto.
+
+O `main.py` também aceita, por expressão regular, origens de redes privadas (`192.168.x.x`, `10.x.x.x` e `172.16.x.x` a `172.31.x.x`) nas portas `5173` e `4173`.
 
 ### 3. Configuração do frontend
 
@@ -813,29 +954,25 @@ A responsividade não cria uma segunda aplicação. O mesmo frontend atende aos 
 
 ## 📲 Progressive Web App (PWA)
 
-O Petonline24h possui suporte a **Progressive Web App (PWA)**, permitindo que o sistema seja instalado em dispositivos compatíveis e aberto em uma janela independente, semelhante a um aplicativo convencional.
+O Petonline24h possui a base de um **Progressive Web App (PWA)**: manifesto, ícones e metadados que permitem a instalação em dispositivos compatíveis, com abertura em janela independente, semelhante a um aplicativo convencional.
 
-O PWA utiliza recursos do navegador para aproximar a experiência de utilização de uma aplicação instalada.
+**Estado atual:** o projeto ainda **não possui Service Worker nem cache offline**. A dependência `vite-plugin-pwa` está instalada, mas não está configurada no `vite.config.js`.
 
 ### 1. Recursos implementados
 
-- Manifesto da aplicação.
-- Ícones para dispositivos compatíveis.
-- Configuração de exibição em modo `standalone`.
-- Service Worker.
-- Pré-cache de arquivos estáticos.
-- Gerenciamento de cache com Workbox.
-- Atualização automática dos recursos da aplicação.
-- Configuração da página inicial para direcionar o usuário à autenticação.
+- Manifesto da aplicação (`manifest.webmanifest`).
+- Ícones de 192 × 192 e 512 × 512 pixels e ícone para dispositivos Apple.
+- Exibição em modo `standalone`.
+- Cor de tema e metadados para dispositivos móveis no `index.html`.
+- Página inicial do aplicativo instalado direcionada para `/login`.
 
 ### 2. Tecnologias utilizadas
 
 | Tecnologia | Finalidade |
 |---|---|
-| Vite PWA Plugin | Integração dos recursos PWA com o Vite. |
-| Workbox | Gerenciamento de recursos em cache. |
-| Service Worker | Intermediação de solicitações e gerenciamento de cache. |
 | Web App Manifest | Descrição e configuração da aplicação instalável. |
+
+**Não implementado ainda:** Service Worker, cache de arquivos estáticos (Workbox) e atualização automática do cache.
 
 ### 3. Arquivos relacionados
 
@@ -845,7 +982,6 @@ O PWA utiliza recursos do navegador para aproximar a experiência de utilizaçã
 | `frontend/public/icon-192.png` | Ícone de 192 × 192 pixels. |
 | `frontend/public/icon-512.png` | Ícone de 512 × 512 pixels. |
 | `frontend/public/apple-touch-icon.png` | Ícone para dispositivos Apple. |
-| `frontend/vite.config.js` | Configura a integração PWA e o Workbox. |
 | `frontend/index.html` | Referencia o manifesto e os ícones. |
 | `frontend/src/pages/Dashboard/Dashboard.jsx` | Verifica a existência da sessão antes de apresentar o dashboard. |
 
@@ -876,21 +1012,17 @@ Entre as propriedades utilizadas estão:
 
 O modo `standalone` permite abrir a aplicação sem a apresentação tradicional da barra de endereço do navegador, conforme o suporte do dispositivo.
 
-### 5. Service Worker e cache
+### 5. Service Worker e cache (pendente)
 
-O Service Worker é utilizado para gerenciar recursos da aplicação e permitir o armazenamento de arquivos estáticos em cache.
+Ainda não há Service Worker registrado no projeto. Por isso, a aplicação **não funciona offline** e os arquivos não são armazenados em cache pelo PWA.
 
-O Workbox auxilia na geração e no gerenciamento desse cache.
+Para implementar, seria necessário configurar o `vite-plugin-pwa` no `vite.config.js` (já instalado como dependência).
 
-Durante a compilação, os recursos estáticos selecionados são preparados para o pré-cache.
+Mesmo com o cache de arquivos estáticos, as operações que dependem do backend, da autenticação ou do banco de dados continuariam exigindo comunicação com a API.
 
-Isso permite que partes da interface possam ser carregadas a partir dos arquivos armazenados no dispositivo.
+### 6. Atualizações automáticas (pendente)
 
-**Limitação importante:** o cache dos arquivos estáticos não significa que todas as funcionalidades funcionam offline. Operações que dependem do backend, da autenticação ou do banco de dados precisam de comunicação com os serviços correspondentes.
-
-### 6. Atualizações automáticas
-
-A integração PWA utiliza a estratégia de registro `autoUpdate`, permitindo que o navegador gerencie a atualização dos recursos do Service Worker conforme a configuração do projeto.
+Sem Service Worker, não há atualização automática de cache. A cada acesso, o navegador carrega os arquivos mais recentes do servidor.
 
 ### 7. Autenticação ao abrir o aplicativo
 
@@ -922,7 +1054,7 @@ npm run preview -- --host 0.0.0.0
 
 O Vite Preview disponibiliza a versão compilada, normalmente na porta `4173`.
 
-O navegador poderá utilizar o manifesto e o Service Worker gerados para testar a experiência PWA.
+O navegador poderá utilizar o manifesto para testar a instalação.
 
 ### 9. Como instalar
 
@@ -955,7 +1087,7 @@ Para disponibilizar a instalação PWA pela internet, é necessário:
 - Utilizar HTTPS.
 - Configurar corretamente o manifesto.
 - Disponibilizar os ícones.
-- Garantir que o Service Worker esteja acessível dentro do escopo da aplicação.
+- Configurar e registrar um Service Worker, caso se deseje cache e funcionamento offline (ainda não implementado).
 - Configurar a URL de produção da API.
 - Autorizar a origem do frontend no CORS do backend.
 
@@ -972,6 +1104,16 @@ tests/
 ```
 
 O projeto utiliza Pytest para executar os testes.
+
+### Categorias de testes
+
+Os testes estão organizados em três categorias:
+
+| Categoria | Diretório | Objetivo |
+|---|---|---|
+| Unitários | `tests/unitarios/` | Verificar funções e regras de negócio isoladamente. |
+| Integração | `tests/integracao/` | Verificar a comunicação entre componentes e endpoints. |
+| Funcionais | `tests/funcionais/` | Verificar fluxos completos de utilização do sistema. |
 
 ### Executar todos os testes
 
@@ -992,6 +1134,24 @@ pytest -v
 ```bash
 pytest tests/nome_do_arquivo.py -v
 ```
+
+### Executar cada categoria
+
+```bash
+# Testes unitários
+python -m pytest tests/unitarios -v
+
+# Testes de integração
+python -m pytest tests/integracao -v
+
+# Testes funcionais
+python -m pytest tests/funcionais -v
+
+# Todos os testes
+python -m pytest -v
+```
+
+**Observação:** os testes de integração e funcionais que utilizam requisições HTTP externas precisam que o backend esteja em execução. Alguns testes funcionais também dependem de variáveis de ambiente específicas.
 
 Os testes auxiliam na verificação do comportamento das funcionalidades, das regras de negócio e dos endpoints da aplicação.
 
@@ -1054,34 +1214,8 @@ python -m ruff format --check backend tests
 
 Essas ferramentas auxiliam na manutenção da consistência do código e na identificação antecipada de problemas.
 
-### Categorias de testes
+---
 
-Os testes estão organizados em três categorias:
-
-| Categoria | Diretório | Objetivo |
-|---|---|---|
-| Unitários | `tests/unitarios/` | Verificar funções e regras de negócio isoladamente. |
-| Integração | `tests/integracao/` | Verificar a comunicação entre componentes e endpoints. |
-| Funcionais | `tests/funcionais/` | Verificar fluxos completos de utilização do sistema. |
-
-### Executar cada categoria
-
-```bash
-# Testes unitários
-python -m pytest tests/unitarios -v
-
-# Testes de integração
-python -m pytest tests/integracao -v
-
-# Testes funcionais
-python -m pytest tests/funcionais -v
-
-# Todos os testes
-python -m pytest -v
-```
-
-**Observação:** os testes de integração e funcionais que utilizam requisições HTTP externas precisam que o backend esteja em execução. Alguns testes funcionais também dependem de variáveis de ambiente específicas.
- 
 ## 🛠️ Solução de Problemas
 
 ### 1. Erro ao conectar com o MySQL
@@ -1146,10 +1280,27 @@ Confira:
 
 - Se o manifesto está acessível.
 - Se os ícones existem e possuem os caminhos corretos.
-- Se o Service Worker foi registrado.
+- Se o navegador exige Service Worker para oferecer a instalação (o projeto ainda não possui um).
 - Se a versão de produção foi compilada.
 - Se o sistema está sendo acessado em um contexto seguro, normalmente HTTPS ou localhost.
 - Se o navegador oferece suporte aos requisitos de instalação.
+
+### 7. O link de recuperação de senha não chega
+
+Confira, nesta ordem:
+
+- **Terminal do backend:** sem `SMTP_HOST` no `.env`, nenhum e-mail é enviado. O link aparece no terminal, na linha `SMTP_HOST não configurado. Link de redefinição para ...`.
+- **Erro de envio:** se aparecer `Falha ao enviar e-mail de redefinição de senha`, leia o final da mensagem.
+- **`SMTPAuthenticationError`:** no Gmail, use uma senha de app em `SMTP_PASSWORD`, e não a senha normal da conta.
+- **`timed out` ou `Connection unexpectedly closed`:** algumas redes ou antivírus bloqueiam a porta `587`. Use `SMTP_PORT=465`.
+- **Pedidos seguidos:** há um intervalo de 60 segundos entre pedidos do mesmo usuário. Aguarde 1 minuto.
+- **E-mail não cadastrado:** a tela responde igual nesse caso, por segurança, e nenhum e-mail é enviado.
+- **Caixa de spam:** verifique a pasta de spam.
+- **Erro 500 ao pedir o link:** confirme se a migração foi aplicada com `alembic upgrade head`.
+
+### 8. Vite: "Failed to resolve import"
+
+O arquivo indicado no erro não existe no caminho esperado. Confira o nome, as letras maiúsculas e a pasta do arquivo dentro de `frontend/src/`.
 
 ---
 
@@ -1260,11 +1411,11 @@ O **Petonline24h** foi desenvolvido para oferecer uma solução integrada ao ger
 
 A utilização de React, FastAPI e MySQL permite separar a interface, o processamento das regras de negócio e o armazenamento das informações, favorecendo a organização e a manutenção do sistema.
 
-A integração entre frontend e backend permite que as operações sejam realizadas por meio de uma API REST, enquanto a autenticação JWT e o controle de permissões organizam o acesso às funcionalidades conforme o perfil do usuário.
+A integração entre frontend e backend permite que as operações sejam realizadas por meio de uma API REST, enquanto a autenticação JWT, a recuperação de senha por e-mail e o controle de permissões organizam o acesso às funcionalidades conforme o perfil do usuário.
 
 As configurações de rede local possibilitam acessar o sistema por computadores, celulares e tablets conectados à mesma rede. A responsividade adapta a interface às dimensões dos dispositivos, proporcionando uma navegação mais adequada em telas menores.
 
-Além disso, a implementação de recursos PWA permite instalar o Petonline24h em dispositivos compatíveis, oferecendo uma experiência semelhante à de um aplicativo, com ícone próprio, abertura independente do navegador e armazenamento em cache dos recursos estáticos.
+Além disso, a implementação de recursos PWA permite instalar o Petonline24h em dispositivos compatíveis, oferecendo uma experiência semelhante à de um aplicativo, com ícone próprio e abertura independente do navegador. O cache offline por Service Worker permanece como evolução futura.
 
 Dessa forma, o projeto reúne conhecimentos de desenvolvimento frontend, backend, banco de dados, autenticação, arquitetura de software, responsividade, integração de sistemas e tecnologias web modernas.
 

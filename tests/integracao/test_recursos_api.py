@@ -1,9 +1,17 @@
 import pytest
 
 MODULOS_ESPERADOS = [
-    "usuarios", "clientes", "animais", "agendamentos", "atendimentos",
-    "vacinas", "aplicacoes-vacina", "produtos", "carrinho",
+    "usuarios",
+    "clientes",
+    "animais",
+    "agendamentos",
+    "atendimentos",
+    "vacinas",
+    "aplicacoes-vacina",
+    "produtos",
+    "carrinho",
 ]
+
 
 @pytest.mark.integracao
 @pytest.mark.parametrize("modulo", MODULOS_ESPERADOS)
@@ -14,9 +22,11 @@ def test_modulo_possui_rota_documentada(openapi, modulo):
         f"Módulo '{modulo}' não encontrado no OpenAPI. Rotas documentadas: {paths}"
     )
 
+
 @pytest.mark.integracao
 def test_login_esta_documentado(openapi):
     assert any("login" in p.lower() for p in openapi.get("paths", {}))
+
 
 @pytest.mark.integracao
 def test_rotas_de_escrita_documentam_respostas(openapi):

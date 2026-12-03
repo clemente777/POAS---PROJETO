@@ -1,10 +1,18 @@
 import pytest
 
+
 @pytest.mark.funcional
-@pytest.mark.parametrize("path", [
-    "/animais/", "/agendamentos/", "/atendimentos/",
-    "/vacinas/", "/aplicacoes-vacina/", "/produtos/",
-])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/animais/",
+        "/agendamentos/",
+        "/atendimentos/",
+        "/vacinas/",
+        "/aplicacoes-vacina/",
+        "/produtos/",
+    ],
+)
 def test_api_retorna_resposta_autenticada_para_modulos(
     api_url, cliente_http, token_cliente, openapi, path
 ):

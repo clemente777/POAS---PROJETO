@@ -48,7 +48,4 @@ def get_session():
         db.close()
 
 
-# CREATE TABLES
-def create_db_and_tables():
 
-    Base.metadata.create_all(bind=engine)

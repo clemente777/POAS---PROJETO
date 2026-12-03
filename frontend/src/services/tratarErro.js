@@ -6,7 +6,7 @@ function tratarErro(error) {
   if (error.response) {
     const status = error.response.status
 
-    const detalhe = error.response.data.detail
+    const detalhe = error.response.data?.detail
 
     // Erro simples do HTTPException
 
@@ -24,9 +24,12 @@ function tratarErro(error) {
 
     if (Array.isArray(detalhe)) {
       const mensagens = detalhe.map((item) => {
-        const campo = item.loc ? item.loc[item.loc.length - 1] : 'campo'
+        // Formato do projeto: { campo, mensagem }. Formato padrão: { loc, msg }.
+        const campo = item.campo ?? (item.loc ? item.loc[item.loc.length - 1] : 'campo')
 
-        return `${campo}: ${item.msg}`
+        const texto = item.mensagem ?? item.msg
+
+        return `${campo}: ${texto}`
       })
 
       return {

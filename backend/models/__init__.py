@@ -7,6 +7,7 @@ from .cliente_model import Clientes
 from .item_carrinho_model import ItensCarrinho
 from .pedido_model import ItensPedido, Pedidos
 from .produto_model import Produtos
+from .redefinicao_senha_model import RedefinicaoSenha
 from .token_revogado_model import TokenRevogado
 from .usuario_model import Usuarios
 from .vacina_model import Vacinas
@@ -22,6 +23,7 @@ __all__ = [
     "ItensPedido",
     "Pedidos",
     "Produtos",
+    "RedefinicaoSenha",
     "TokenRevogado",
     "Usuarios",
     "Vacinas",
