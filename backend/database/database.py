@@ -46,6 +46,3 @@ def get_session():
 
     finally:
         db.close()
-
-
-
