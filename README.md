@@ -350,15 +350,30 @@ SMTP_FROM=PetOnline 24h <seuemail@gmail.com>
 
 `FRONTEND_URL` é o endereço usado no link do e-mail. Para testar em outro aparelho, use o IP local do computador, por exemplo `http://192.168.1.50:5173`.
 
-**Chave do JWT:** atualmente a chave secreta (`SECRET_KEY`) está definida diretamente em `backend/auth/token.py`. Antes de qualquer uso em produção, ela deve ser movida para uma variável de ambiente e trocada por um valor longo e aleatório.
+**Chave do JWT:** atualmente a chave secreta (`SECRET_KEY`) está definida diretamente em `backend/auth/token.py`. Antes de qualquer uso em produção, ela deve ser movida para uma variável de ambiente e trocada por um valor longo e aleatório. Para gerar uma chave segura:
 
-**Importante:** o `.env` contém senhas. Não o envie para o GitHub. Ele está no `.gitignore`, mas, se já tiver sido versionado antes, é preciso removê-lo do controle de versão:
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+**Importante:** o `.env` contém senhas. Não o envie para o GitHub. Ele está no `.gitignore`, mas, se já tiver sido versionado antes, é preciso removê-lo do controle de versão (o arquivo local é mantido):
 
 ```bash
 git rm --cached .env
+git commit -m "chore: remove .env do repositório"
 ```
 
-### 6. Iniciar o backend
+### 6. Preparar o banco de dados
+
+Crie o banco `veterinaria` (veja a seção [Banco de Dados](#-banco-de-dados)) e aplique as migrações:
+
+```bash
+alembic upgrade head
+```
+
+Esse passo cria todas as tabelas. Ele deve ser executado **antes** de iniciar o backend e sempre que o projeto for atualizado com `git pull`. Se o banco já possuir tabelas, leia antes a subseção [Banco que já tem tabelas](#banco-que-já-tem-tabelas).
+
+### 7. Iniciar o backend
 
 Na raiz do projeto, execute:
 
@@ -396,36 +411,110 @@ COLLATE utf8mb4_unicode_ci;
 ```
 
 3. Configure `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` e `DB_DATABASE` no `.env`.
-4. Na raiz do projeto, com o ambiente virtual ativado, confira a revisão atual e o histórico das migrações:
+4. Na raiz do projeto, com o ambiente virtual ativado, aplique as migrações:
+
+```bash
+alembic upgrade head
+```
+
+Para conferir o resultado:
 
 ```bash
 alembic current
-alembic history
 ```
 
 ### Migrações com Alembic
 
 As tabelas são definidas pelos modelos em `backend/models/` e as alterações de estrutura ficam registradas em `alembic/versions/`.
 
-Para gerar uma migração a partir das diferenças entre os modelos e o banco:
+O Alembic guarda no próprio banco a versão em que ele está, na tabela `alembic_version`. Ao executar `alembic upgrade head`, ele aplica **somente as migrações que ainda não foram aplicadas**. Por isso, se o banco já possui algumas tabelas e falta apenas uma, o comando cria só a que falta, sem mexer nas demais.
+
+#### Comandos principais
 
 ```bash
-alembic revision --autogenerate -m "descricao da alteracao"
+alembic current                 # versão em que o banco está agora
+alembic heads                   # última migração existente no código (deve haver apenas uma)
+alembic history                 # cadeia completa de migrações
+alembic upgrade head            # aplica todas as migrações pendentes
+alembic downgrade -1            # desfaz a última migração aplicada
 ```
 
-Revise o arquivo gerado antes de aplicá-lo e confirme que ele contém apenas as operações esperadas. Para aplicar as migrações pendentes:
+#### Fluxo normal (banco novo ou já controlado pelo Alembic)
+
+1. Crie o banco vazio `veterinaria`.
+2. Com o ambiente virtual ativado, na raiz do projeto, execute:
 
 ```bash
 alembic upgrade head
 ```
 
-**Ordem recomendada:** execute `alembic upgrade head` **antes** de iniciar o backend.
+3. Inicie o backend.
 
-**Atenção:** o `main.py` também chama `Base.metadata.create_all()` ao iniciar. Isso pode criar tabelas ausentes sem atualizar a tabela de controle `alembic_version`. Em bancos existentes, confira `alembic current` e o estado real das tabelas antes de aplicar ou gerar migrações. Não apague nem recrie o banco para corrigir divergências sem preservar os dados.
+Execute `alembic upgrade head` **antes** de iniciar o backend, sempre que baixar uma versão nova do projeto (`git pull`).
 
-A migração da tabela `redefinicoes_senha` trata esse caso: se a tabela já existir, a criação é ignorada.
+#### Criar uma nova migração
 
-Tabela relacionada à recuperação de senha:
+Depois de criar ou alterar um modelo em `backend/models/`:
+
+```bash
+alembic revision --autogenerate -m "descricao da alteracao"
+alembic upgrade head
+```
+
+Abra o arquivo gerado em `alembic/versions/` e confirme que o `upgrade()` contém apenas as operações esperadas antes de aplicá-lo.
+
+#### Quando `alembic upgrade head` pode dar erro
+
+| Situação | Erro típico | Solução |
+|---|---|---|
+| A tabela já existe no banco (criada manualmente ou por `create_all`) e a migração tenta criá-la | `Table '...' already exists` | Veja [Banco que já tem tabelas](#banco-que-já-tem-tabelas) |
+| O banco tem tabelas, mas `alembic_version` está vazia | O Alembic tenta executar tudo desde a primeira migração e dá `already exists` | `alembic stamp head`, se o banco já estiver igual ao código |
+| `alembic_version` aponta para uma revisão que não existe em `alembic/versions/` | `Can't locate revision identified by '...'` | Atualize o projeto (`git pull`) para obter todos os arquivos de migração |
+| Duas migrações saem da mesma base | `Multiple head revisions are present` | Crie uma migração de junção: `alembic merge heads -m "merge"` |
+| `down_revision` incorreto em uma migração criada à mão | Cadeia quebrada ou duas heads | Corrija o `down_revision` para a revisão anterior correta |
+
+#### Banco que já tem tabelas
+
+Use este caminho quando o banco foi criado antes (por exemplo, pelo `create_all`) e o Alembic ainda não o conhece, ou quando uma tabela já existe e a migração tentaria criá-la de novo.
+
+**Caso A — o banco já está igual ao código.** Apenas registre a versão, sem executar nenhuma migração:
+
+```bash
+alembic stamp head
+```
+
+**Caso B — o banco está atrasado em relação ao código.** Descubra em que ponto ele está, marque essa revisão e aplique o restante:
+
+```bash
+alembic history                        # localize o id da última revisão que o banco já reflete
+alembic stamp <id_dessa_revisao>
+alembic upgrade head
+```
+
+**Caso C — apenas uma tabela da migração já existe.** A migração da tabela `redefinicoes_senha` já trata esse caso: se a tabela existir, a criação é ignorada. Nas demais, marque a revisão anterior à migração (`alembic stamp <id_anterior>`) e, se a tabela existente estiver vazia e puder ser descartada, apague-a manualmente antes de executar `alembic upgrade head`.
+
+> O `alembic stamp` altera somente a tabela `alembic_version`. Ele **não cria nem modifica tabelas**. Use-o apenas quando tiver certeza de que o banco já corresponde à revisão informada.
+
+#### Recomeçar do zero (somente em desenvolvimento)
+
+Se o banco local não possui dados importantes e está com divergências, recrie-o e aplique as migrações:
+
+```sql
+DROP DATABASE veterinaria;
+CREATE DATABASE veterinaria CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+```bash
+alembic upgrade head
+```
+
+**Nunca faça isso em um banco com dados reais.** Nesse caso, corrija a divergência com `alembic stamp`.
+
+#### Importante: o schema deve vir somente do Alembic
+
+As tabelas devem ser criadas e alteradas apenas por migrações. Se algum ponto do código ainda chamar `Base.metadata.create_all()` ao iniciar (verifique `main.py` e `backend/database/database.py`), ele pode criar tabelas sem atualizar a `alembic_version`, e a próxima migração falhará com `already exists`. Mantenha o `create_all` removido.
+
+#### Tabelas relacionadas à recuperação de senha
 
 | Tabela | Finalidade |
 |---|---|
@@ -1301,6 +1390,21 @@ Confira, nesta ordem:
 ### 8. Vite: "Failed to resolve import"
 
 O arquivo indicado no erro não existe no caminho esperado. Confira o nome, as letras maiúsculas e a pasta do arquivo dentro de `frontend/src/`.
+
+### 9. Erros ao executar `alembic upgrade head`
+
+Comece sempre por:
+
+```bash
+alembic current
+alembic heads
+```
+
+- **`Table '...' already exists`:** a tabela já existe, mas o Alembic não sabe disso. Veja [Banco que já tem tabelas](#banco-que-já-tem-tabelas) e use `alembic stamp`.
+- **`Can't locate revision`:** faltam arquivos de migração na pasta `alembic/versions/`. Execute `git pull` e confira se todos os arquivos foram baixados.
+- **`Multiple head revisions are present`:** existem duas migrações finais. Execute `alembic merge heads -m "merge"` e depois `alembic upgrade head`.
+- **`Access denied` ou `Can't connect to MySQL`:** confira o `.env` e se o MySQL está em execução.
+- **`Unknown database 'veterinaria'`:** crie o banco antes de executar as migrações.
 
 ---
 
