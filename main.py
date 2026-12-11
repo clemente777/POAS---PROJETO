@@ -46,6 +46,7 @@ app.add_exception_handler(
     tratar_validacao,
 )
 
+
 # Configuração de acesso do frontend.
 app.add_middleware(
     CORSMiddleware,
@@ -54,9 +55,11 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://10.144.8.227:5173",
         "http://10.145.6.7:5173",
+        "http://10.145.12.33:5173",
         "http://172.20.10.2:5173",
         "http://localhost:4173",
         "http://127.0.0.1:4173",
+        "http://10.145.12.33:4173",
     ],
     allow_origin_regex=(
         r"^http://(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\."
@@ -66,6 +69,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 app.include_router(cadastro_routes.router)
 app.include_router(login_routes.router)
