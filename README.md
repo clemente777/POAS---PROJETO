@@ -6,7 +6,7 @@ O **Petonline24h** oferece recursos para gerenciamento de usuários, clientes, a
 
 A aplicação utiliza uma arquitetura composta por uma API REST desenvolvida com **Python e FastAPI**, um frontend desenvolvido com **React e Vite** e um banco de dados **MySQL**.
 
-O projeto também conta com autenticação, recuperação de senha por e-mail, controle de acesso por perfil, dashboard estatístico, interface responsiva e manifesto de Progressive Web App (PWA) para instalação em dispositivos compatíveis.
+O projeto também conta com autenticação, recuperação de senha por e-mail, controle de acesso por perfil, dashboard estatístico, interface responsiva e recursos de Progressive Web App (PWA), permitindo a instalação em dispositivos compatíveis.
 
 ---
 
@@ -19,9 +19,9 @@ O projeto também conta com autenticação, recuperação de senha por e-mail, c
 - [Estrutura do Projeto](#-estrutura-do-projeto)
 - [Pré-requisitos](#-pré-requisitos)
 - [Configuração do Backend](#-configuração-do-backend)
-- [Configuração do Frontend](#-configuração-do-frontend)
 - [Banco de Dados](#-banco-de-dados)
 - [Documentação da API](#-documentação-da-api)
+- [Configuração do Frontend](#-configuração-do-frontend)
 - [Funcionalidades](#-funcionalidades-do-sistema)
 - [Autenticação e Segurança](#-autenticação-e-segurança)
 - [Recuperação de Senha](#-recuperação-de-senha)
@@ -81,7 +81,8 @@ Entre os principais objetivos estão:
 | Swagger/OpenAPI | Documentação e testes dos endpoints. |
 | Pytest | Execução de testes automatizados. |
 | Alembic | Gerenciamento de migrações do banco de dados. |
-| smtplib | Envio dos e-mails de recuperação de senha (SMTP). |
+| smtplib | Envio dos e-mails de recuperação de senha por SMTP. |
+| Ruff | Análise estática e formatação do código Python. |
 
 ### Frontend
 
@@ -96,7 +97,10 @@ Entre os principais objetivos estão:
 | Lucide React | Biblioteca de ícones. |
 | React Router | Gerenciamento das rotas da aplicação. |
 | Leaflet / React Leaflet | Mapa da área de atendimento exibido na página inicial. |
-| vite-plugin-pwa | Instalado como dependência, mas ainda não configurado no `vite.config.js`. |
+| vite-plugin-pwa | Integração dos recursos PWA e geração do Service Worker. |
+| Workbox | Gerenciamento do pré-cache de recursos estáticos. |
+| ESLint | Análise estática do código JavaScript e React. |
+| Prettier | Padronização da formatação do código. |
 
 ### Banco de Dados
 
@@ -242,7 +246,7 @@ POAS---PROJETO/
 ├── pytest.ini
 ├── requirements.txt
 ├── README.md
-├── .env.example (modelo das variáveis de ambiente)
+├── .env.example
 └── .env (configuração local, não versionada)
 ```
 
@@ -272,7 +276,7 @@ Também é necessário ter acesso às dependências listadas nos arquivos `requi
 Caso ainda não tenha o repositório em seu computador:
 
 ```bash
-git clone URL_DO_REPOSITORIO
+git clone https://github.com/clemente777/POAS---PROJETO.git
 ```
 
 Entre na pasta do projeto:
@@ -316,11 +320,20 @@ pip install -r requirements.txt
 
 ### 5. Configurar as variáveis de ambiente
 
-O backend lê as configurações do arquivo `.env`, na raiz do projeto. Copie o modelo e preencha com os seus dados:
+O backend lê as configurações do arquivo `.env`, na raiz do projeto.
+
+Copie o modelo e preencha com os seus dados:
+
+**Windows — CMD:**
+
+```cmd
+copy .env.example .env
+```
+
+**Linux / macOS / Git Bash:**
 
 ```bash
-copy .env.example .env      # Windows (CMD)
-cp .env.example .env        # Linux / macOS / Git Bash
+cp .env.example .env
 ```
 
 Variáveis do banco de dados:
@@ -333,45 +346,53 @@ DB_PORT=3306
 DB_DATABASE=veterinaria
 ```
 
-Opcionalmente, `DATABASE_URL` substitui as cinco variáveis acima.
+Opcionalmente, `DATABASE_URL` pode substituir as cinco variáveis acima, conforme a configuração do backend.
 
-Variáveis da recuperação de senha (veja a seção [Recuperação de Senha](#-recuperação-de-senha)):
+Variáveis da recuperação de senha:
 
 ```env
 FRONTEND_URL=http://localhost:5173
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=seuemail@gmail.com
-SMTP_PASSWORD=senha_de_app_do_google
+SMTP_PASSWORD=sua_senha_de_app
 SMTP_FROM=PetOnline 24h <seuemail@gmail.com>
 ```
 
-`SMTP_USER` é a conta que envia as mensagens. No Gmail, `SMTP_PASSWORD` deve ser uma **senha de app**, e não a senha normal da conta. Use a porta `465` (SSL): algumas redes e antivírus bloqueiam a `587`. Sem `SMTP_HOST`, nenhum e-mail é enviado e o link de redefinição aparece no terminal do backend, o que serve para desenvolvimento.
+`SMTP_USER` é a conta que envia as mensagens. No Gmail, `SMTP_PASSWORD` deve ser uma **senha de app**, e não a senha normal da conta.
 
-`FRONTEND_URL` é o endereço usado no link do e-mail. Para testar em outro aparelho, use o IP local do computador, por exemplo `http://192.168.1.50:5173`.
+Sem `SMTP_HOST`, nenhum e-mail é enviado. No ambiente de desenvolvimento, o link de redefinição pode ser apresentado no terminal do backend, conforme a implementação.
 
-**Chave do JWT:** atualmente a chave secreta (`SECRET_KEY`) está definida diretamente em `backend/auth/token.py`. Antes de qualquer uso em produção, ela deve ser movida para uma variável de ambiente e trocada por um valor longo e aleatório. Para gerar uma chave segura:
+`FRONTEND_URL` é o endereço usado para montar o link de recuperação enviado por e-mail.
+
+**Chave do JWT:** verifique a configuração de `SECRET_KEY` em `backend/auth/token.py`. Se estiver definida diretamente no código, mova-a para uma variável de ambiente antes de qualquer uso em produção. Utilize um valor longo e aleatório.
+
+Para gerar uma chave:
 
 ```bash
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-**Importante:** o `.env` contém senhas. Não o envie para o GitHub. Ele está no `.gitignore`, mas, se já tiver sido versionado antes, é preciso removê-lo do controle de versão (o arquivo local é mantido):
+**Importante:** o `.env` contém senhas e outras informações privadas. Não o envie para o GitHub.
+
+Se ele já tiver sido versionado anteriormente, remova-o do controle de versão sem apagar o arquivo local:
 
 ```bash
 git rm --cached .env
-git commit -m "chore: remove .env do repositório"
+git commit -m "chore: remove .env do repositorio"
 ```
 
 ### 6. Preparar o banco de dados
 
-Crie o banco `veterinaria` (veja a seção [Banco de Dados](#-banco-de-dados)) e aplique as migrações:
+Crie o banco `veterinaria` e aplique as migrações:
 
 ```bash
 alembic upgrade head
 ```
 
-Esse passo cria todas as tabelas. Ele deve ser executado **antes** de iniciar o backend e sempre que o projeto for atualizado com `git pull`. Se o banco já possuir tabelas, leia antes a subseção [Banco que já tem tabelas](#banco-que-já-tem-tabelas).
+Esse passo cria as tabelas definidas pelas migrações. Deve ser executado antes de iniciar o backend e sempre que o projeto for atualizado com `git pull`.
+
+Se o banco já possuir tabelas, leia antes a seção [Banco de Dados](#-banco-de-dados).
 
 ### 7. Iniciar o backend
 
@@ -427,19 +448,29 @@ alembic current
 
 As tabelas são definidas pelos modelos em `backend/models/` e as alterações de estrutura ficam registradas em `alembic/versions/`.
 
-O Alembic guarda no próprio banco a versão em que ele está, na tabela `alembic_version`. Ao executar `alembic upgrade head`, ele aplica **somente as migrações que ainda não foram aplicadas**. Por isso, se o banco já possui algumas tabelas e falta apenas uma, o comando cria só a que falta, sem mexer nas demais.
+O Alembic guarda no próprio banco a versão em que ele está, na tabela `alembic_version`.
+
+Ao executar `alembic upgrade head`, ele aplica somente as migrações que ainda não foram aplicadas.
 
 #### Comandos principais
 
 ```bash
-alembic current                 # versão em que o banco está agora
-alembic heads                   # última migração existente no código (deve haver apenas uma)
-alembic history                 # cadeia completa de migrações
-alembic upgrade head            # aplica todas as migrações pendentes
-alembic downgrade -1            # desfaz a última migração aplicada
+alembic current
+alembic heads
+alembic history
+alembic upgrade head
+alembic downgrade -1
 ```
 
-#### Fluxo normal (banco novo ou já controlado pelo Alembic)
+| Comando | Finalidade |
+|---|---|
+| `alembic current` | Mostra a versão atual do banco. |
+| `alembic heads` | Mostra as últimas migrações existentes no código. |
+| `alembic history` | Exibe o histórico de migrações. |
+| `alembic upgrade head` | Aplica todas as migrações pendentes. |
+| `alembic downgrade -1` | Desfaz a última migração aplicada, quando suportado pela migração. |
+
+#### Fluxo normal
 
 1. Crie o banco vazio `veterinaria`.
 2. Com o ambiente virtual ativado, na raiz do projeto, execute:
@@ -450,7 +481,7 @@ alembic upgrade head
 
 3. Inicie o backend.
 
-Execute `alembic upgrade head` **antes** de iniciar o backend, sempre que baixar uma versão nova do projeto (`git pull`).
+Execute `alembic upgrade head` antes de iniciar o backend sempre que baixar uma versão nova do projeto.
 
 #### Criar uma nova migração
 
@@ -465,60 +496,79 @@ Abra o arquivo gerado em `alembic/versions/` e confirme que o `upgrade()` conté
 
 #### Quando `alembic upgrade head` pode dar erro
 
-| Situação | Erro típico | Solução |
+| Situação | Erro típico | Possível solução |
 |---|---|---|
-| A tabela já existe no banco (criada manualmente ou por `create_all`) e a migração tenta criá-la | `Table '...' already exists` | Veja [Banco que já tem tabelas](#banco-que-já-tem-tabelas) |
-| O banco tem tabelas, mas `alembic_version` está vazia | O Alembic tenta executar tudo desde a primeira migração e dá `already exists` | `alembic stamp head`, se o banco já estiver igual ao código |
-| `alembic_version` aponta para uma revisão que não existe em `alembic/versions/` | `Can't locate revision identified by '...'` | Atualize o projeto (`git pull`) para obter todos os arquivos de migração |
-| Duas migrações saem da mesma base | `Multiple head revisions are present` | Crie uma migração de junção: `alembic merge heads -m "merge"` |
-| `down_revision` incorreto em uma migração criada à mão | Cadeia quebrada ou duas heads | Corrija o `down_revision` para a revisão anterior correta |
+| A tabela já existe no banco e a migração tenta criá-la | `Table '...' already exists` | Verificar a versão do banco e o histórico de migrações. |
+| O banco possui tabelas, mas `alembic_version` está vazia | Erro de tabela existente | Avaliar se o banco corresponde a uma revisão e utilizar `alembic stamp` somente se for seguro. |
+| A revisão não existe no diretório de migrações | `Can't locate revision` | Atualizar o projeto e conferir os arquivos em `alembic/versions/`. |
+| Existem duas migrações finais | `Multiple head revisions are present` | Avaliar a criação de uma migração de junção com `alembic merge heads`. |
+| `down_revision` está incorreto | Cadeia de migrações quebrada | Corrigir a referência para a revisão anterior correta. |
+| Credenciais incorretas | `Access denied` | Conferir as variáveis do `.env`. |
 
 #### Banco que já tem tabelas
 
-Use este caminho quando o banco foi criado antes (por exemplo, pelo `create_all`) e o Alembic ainda não o conhece, ou quando uma tabela já existe e a migração tentaria criá-la de novo.
+Use este caminho quando o banco foi criado antes pelo `create_all` ou por outro procedimento e o Alembic ainda não o conhece.
 
-**Caso A — o banco já está igual ao código.** Apenas registre a versão, sem executar nenhuma migração:
+**Caso A — o banco já está igual ao código.**
+
+Se tiver certeza de que todas as tabelas e estruturas correspondem à revisão atual:
 
 ```bash
 alembic stamp head
 ```
 
-**Caso B — o banco está atrasado em relação ao código.** Descubra em que ponto ele está, marque essa revisão e aplique o restante:
+**Caso B — o banco está atrasado em relação ao código.**
+
+Identifique a última revisão que o banco realmente representa:
 
 ```bash
-alembic history                        # localize o id da última revisão que o banco já reflete
-alembic stamp <id_dessa_revisao>
+alembic history
+```
+
+Depois, marque a revisão correspondente e aplique as migrações restantes:
+
+```bash
+alembic stamp ID_DA_REVISAO
 alembic upgrade head
 ```
 
-**Caso C — apenas uma tabela da migração já existe.** A migração da tabela `redefinicoes_senha` já trata esse caso: se a tabela existir, a criação é ignorada. Nas demais, marque a revisão anterior à migração (`alembic stamp <id_anterior>`) e, se a tabela existente estiver vazia e puder ser descartada, apague-a manualmente antes de executar `alembic upgrade head`.
+**Caso C — uma tabela já existe.**
 
-> O `alembic stamp` altera somente a tabela `alembic_version`. Ele **não cria nem modifica tabelas**. Use-o apenas quando tiver certeza de que o banco já corresponde à revisão informada.
+Verifique a estrutura da tabela, a migração responsável e o histórico do banco antes de alterar qualquer coisa. Não apague tabelas ou dados sem confirmar que podem ser descartados.
 
-#### Recomeçar do zero (somente em desenvolvimento)
+> O comando `alembic stamp` altera somente o registro de versão do Alembic. Ele não cria nem modifica tabelas. Utilize-o apenas quando tiver certeza de que o banco corresponde à revisão informada.
 
-Se o banco local não possui dados importantes e está com divergências, recrie-o e aplique as migrações:
+#### Recomeçar do zero
+
+Somente em ambiente de desenvolvimento e quando não houver dados importantes:
 
 ```sql
 DROP DATABASE veterinaria;
-CREATE DATABASE veterinaria CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE DATABASE veterinaria
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
 ```
+
+Depois:
 
 ```bash
 alembic upgrade head
 ```
 
-**Nunca faça isso em um banco com dados reais.** Nesse caso, corrija a divergência com `alembic stamp`.
+**Nunca execute esse procedimento em um banco com dados reais.**
 
-#### Importante: o schema deve vir somente do Alembic
+#### Importante: o schema deve ser controlado pelo Alembic
 
-As tabelas devem ser criadas e alteradas apenas por migrações. Se algum ponto do código ainda chamar `Base.metadata.create_all()` ao iniciar (verifique `main.py` e `backend/database/database.py`), ele pode criar tabelas sem atualizar a `alembic_version`, e a próxima migração falhará com `already exists`. Mantenha o `create_all` removido.
+As tabelas devem ser criadas e alteradas por migrações.
 
-#### Tabelas relacionadas à recuperação de senha
+Verifique se não há chamadas indevidas a `Base.metadata.create_all()` durante a inicialização da aplicação. O uso simultâneo de criação automática e migrações pode gerar divergências entre o banco e o histórico do Alembic.
+
+### Tabela relacionada à recuperação de senha
 
 | Tabela | Finalidade |
 |---|---|
-| `redefinicoes_senha` | Guarda o hash dos links de recuperação, a validade e se já foram usados. |
+| `redefinicoes_senha` | Armazena o hash dos tokens de recuperação, a validade e o estado de utilização. |
 
 ---
 
@@ -587,7 +637,7 @@ O frontend estará disponível no computador em:
 http://localhost:5173
 ```
 
-O endereço também poderá ser acessado por outros dispositivos conectados à mesma rede, utilizando o IP do computador.
+O endereço também poderá ser acessado por outros dispositivos conectados à rede local, utilizando o IP do computador, desde que a rede permita a comunicação.
 
 Para encerrar o servidor, pressione `CTRL + C`.
 
@@ -600,7 +650,7 @@ Para encerrar o servidor, pressione `CTRL + C`.
 - Cadastro de animais.
 - Consulta de animais cadastrados.
 - Atualização das informações.
-- Exclusão de registros.
+- Exclusão de registros, conforme as permissões.
 - Histórico dos animais.
 - Associação dos animais aos clientes.
 
@@ -615,7 +665,7 @@ Para encerrar o servidor, pressione `CTRL + C`.
 
 - Cadastro de clientes.
 - Consulta de clientes.
-- Atualização de informações.
+- Atualização de informações permitidas.
 - Busca de registros.
 - Validação de CPF.
 - Validação de e-mail.
@@ -626,7 +676,7 @@ Para encerrar o servidor, pressione `CTRL + C`.
 - Cadastro de agendamentos.
 - Consulta de horários.
 - Atualização de informações.
-- Cancelamento de agendamentos.
+- Cancelamento de agendamentos, conforme as regras do sistema.
 - Consulta de agendamentos futuros.
 - Controle de status.
 - Organização dos horários de atendimento.
@@ -669,7 +719,7 @@ Para encerrar o servidor, pressione `CTRL + C`.
 ### 🔑 Recuperação de Senha
 
 - Link "Esqueci minha senha" na tela de login.
-- Envio de link de redefinição por e-mail.
+- Envio de link de redefinição por e-mail, quando o SMTP está configurado.
 - Link de uso único, com validade de 30 minutos.
 - Tela para criar a nova senha.
 
@@ -763,21 +813,21 @@ Quem esquece a senha pode criar uma nova por conta própria, usando o e-mail cad
 
 | Método | Rota | Descrição |
 |---|---|---|
-| `POST` | `/senha/esqueci` | Recebe o e-mail e envia o link. Responde sempre com a mesma mensagem. |
-| `POST` | `/senha/validar-token` | Informa se o link ainda é válido (não usado e não expirado). |
+| `POST` | `/senha/esqueci` | Recebe o e-mail e solicita o envio do link. |
+| `POST` | `/senha/validar-token` | Informa se o link ainda é válido. |
 | `POST` | `/senha/redefinir` | Recebe o token e a nova senha e atualiza a senha do usuário. |
 
 ### 3. Regras de segurança
 
 - O token é aleatório (`secrets.token_urlsafe`), de uso único e expira em 30 minutos.
-- Apenas o hash SHA-256 do token é gravado no banco (tabela `redefinicoes_senha`).
+- Apenas o hash SHA-256 do token é gravado no banco, na tabela `redefinicoes_senha`.
 - A resposta de `/senha/esqueci` é igual exista ou não o e-mail, para não revelar quem possui conta.
 - Um novo pedido invalida os links anteriores do mesmo usuário.
 - Há um intervalo mínimo de 60 segundos entre pedidos do mesmo usuário.
 - O e-mail é enviado em segundo plano; falhas de envio são registradas no terminal do backend.
 - A nova senha deve ter de 6 a 128 caracteres.
 
-**Limitação:** os tokens JWT de sessões já abertas continuam válidos até expirarem (60 minutos), mesmo depois da troca de senha.
+**Limitação:** os tokens JWT de sessões já abertas podem continuar válidos até expirarem, conforme a implementação da autenticação.
 
 ### 4. Configuração do envio de e-mail
 
@@ -788,22 +838,28 @@ FRONTEND_URL=http://localhost:5173
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=seuemail@gmail.com
-SMTP_PASSWORD=senha_de_app_do_google
+SMTP_PASSWORD=sua_senha_de_app
 SMTP_FROM=PetOnline 24h <seuemail@gmail.com>
 ```
 
 | Variável | Descrição |
 |---|---|
 | `FRONTEND_URL` | Endereço do frontend usado para montar o link do e-mail. |
-| `SMTP_HOST` | Servidor SMTP. Se estiver vazio, **nenhum e-mail é enviado** e o link é mostrado no terminal do backend (modo desenvolvimento). |
-| `SMTP_PORT` | `465` usa SSL direto; outras portas (como `587`) usam STARTTLS. |
+| `SMTP_HOST` | Servidor SMTP. Se estiver vazio, nenhum e-mail será enviado. |
+| `SMTP_PORT` | Porta do servidor SMTP. `465` utiliza SSL direto; `587` normalmente utiliza STARTTLS. |
 | `SMTP_USER` / `SMTP_PASSWORD` | Credenciais da conta que envia os e-mails. |
-| `SMTP_FROM` | Remetente exibido (opcional). |
-| `SMTP_TLS` | Use `false` para desativar o STARTTLS em portas diferentes de 465 (opcional). |
+| `SMTP_FROM` | Remetente exibido, quando configurado. |
+| `SMTP_TLS` | Configuração opcional de STARTTLS, conforme a implementação do serviço. |
 
-**Gmail:** `SMTP_PASSWORD` deve ser uma **senha de app**, e não a senha normal da conta. Ela é criada em Conta Google → Segurança → Verificação em duas etapas → Senhas de app.
+**Gmail:** `SMTP_PASSWORD` deve ser uma senha de app, e não a senha normal da conta. A criação de senha de app depende das configurações de segurança da conta Google.
 
-**Rede local:** ao testar pelo celular, `FRONTEND_URL` deve usar o IP do computador (por exemplo, `http://192.168.0.10:5173`), pois o link do e-mail é montado com esse endereço.
+**Rede local:** ao testar pelo celular, `FRONTEND_URL` deve utilizar um endereço que o celular consiga acessar no computador, por exemplo:
+
+```env
+FRONTEND_URL=http://IP_DO_COMPUTADOR:5173
+```
+
+O endereço IP deve ser substituído pelo IPv4 atual do computador.
 
 ### 5. Arquivos da funcionalidade
 
@@ -862,30 +918,30 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 O CORS também precisa autorizar a origem do frontend.
 
-A configuração deve incluir os endereços utilizados durante os testes, por exemplo:
+Exemplo de configuração:
 
 ```python
 allow_origins=[
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "http://IP_DO_COMPUTADOR:5173"
+    "http://IP_DO_COMPUTADOR:5173",
 ]
 ```
 
 Substitua `IP_DO_COMPUTADOR` pelo endereço IPv4 atual do computador.
 
-A lista deve ser compatível com a configuração real do CORS no projeto.
+A configuração precisa corresponder às origens utilizadas pelo frontend.
 
-O `main.py` também aceita, por expressão regular, origens de redes privadas (`192.168.x.x`, `10.x.x.x` e `172.16.x.x` a `172.31.x.x`) nas portas `5173` e `4173`.
+O projeto também possui uma expressão regular para permitir origens de redes privadas nas portas `5173` e `4173`, conforme a configuração do `main.py`.
 
 ### 3. Configuração do frontend
 
-No arquivo `frontend/vite.config.js`, o servidor de desenvolvimento utiliza uma configuração equivalente a:
+No arquivo `frontend/vite.config.js`, o servidor de desenvolvimento utiliza:
 
 ```javascript
 server: {
-    host: true,
-    port: 5173,
+  host: true,
+  port: 5173,
 }
 ```
 
@@ -893,12 +949,12 @@ Isso permite que o Vite aceite conexões externas pela rede local.
 
 ### 4. Comunicação dinâmica com a API
 
-No arquivo `frontend/src/services/api.js`, foi configurada uma URL dinâmica:
+No arquivo `frontend/src/services/api.js`, a URL da API utiliza uma configuração dinâmica equivalente a:
 
 ```javascript
 export const API_URL =
-    import.meta.env.VITE_API_URL ||
-    `${window.location.protocol}//${window.location.hostname}:8000`;
+  import.meta.env.VITE_API_URL ||
+  `${window.location.protocol}//${window.location.hostname}:8000`;
 ```
 
 Essa configuração utiliza o protocolo e o nome do host acessado pelo navegador e define a porta `8000` para a API, quando não existe uma URL específica configurada pela variável de ambiente.
@@ -916,21 +972,24 @@ O Axios também é utilizado para enviar as requisições e incluir o token JWT 
 
 No Windows, abra o PowerShell ou CMD e execute:
 
-```powershell
+```cmd
 ipconfig
 ```
 
-Procure o endereço IPv4 correspondente à conexão Wi-Fi ou Ethernet utilizada.
+Procure o endereço IPv4 correspondente à conexão de rede utilizada.
+
+O endereço pode mudar conforme a rede ou a configuração do roteador. Portanto, consulte o `ipconfig` sempre que precisar confirmar o IP atual.
 
 ### 6. Como acessar pelo celular?
 
-1. Conecte o computador à rede Wi-Fi.
-2. Conecte o celular à mesma rede Wi-Fi.
-3. Inicie o backend.
-4. Inicie o frontend com `npm run dev -- --host 0.0.0.0`.
-5. Descubra o IPv4 do computador.
-6. Abra o navegador do celular.
-7. Digite o endereço:
+1. Conecte o computador à rede local por Ethernet (cabo) ou Wi-Fi.
+2. Conecte o celular ao Wi-Fi dessa rede.
+3. Verifique se a rede permite a comunicação entre os dispositivos.
+4. Inicie o backend.
+5. Inicie o frontend com `npm run dev -- --host 0.0.0.0`.
+6. Descubra o IPv4 do computador.
+7. Abra o navegador do celular.
+8. Digite:
 
 ```text
 http://IP_DO_COMPUTADOR:5173
@@ -942,13 +1001,15 @@ Para consultar a documentação da API pelo celular:
 http://IP_DO_COMPUTADOR:8000/docs
 ```
 
+**Importante:** não é obrigatório que o computador e o celular estejam conectados por Wi-Fi. O computador pode utilizar cabo Ethernet enquanto o celular utiliza Wi-Fi, desde que ambos consigam se comunicar pela rede local.
+
 ### 7. Requisitos e observações
 
-- Os dois dispositivos precisam estar na mesma rede local.
-- A rede deve permitir comunicação entre os dispositivos.
+- Os dispositivos precisam conseguir se comunicar pela rede local.
+- A rede deve permitir comunicação entre dispositivos.
 - O firewall do Windows precisa permitir as conexões necessárias.
 - O IP pode mudar quando o computador se conecta a outra rede ou recebe outro endereço.
-- Caso o IP mude, atualize a origem correspondente na configuração do CORS, quando necessário.
+- Caso o IP mude, atualize as configurações necessárias.
 - O celular não acessa diretamente o MySQL.
 - Os serviços do computador precisam permanecer em execução durante o acesso pela rede local.
 
@@ -964,7 +1025,7 @@ O objetivo da responsividade é proporcionar uma experiência adequada tanto em 
 
 ### 1. Arquivo de responsividade
 
-Foi criado o arquivo:
+O projeto utiliza o arquivo:
 
 ```text
 frontend/src/responsive.css
@@ -972,24 +1033,17 @@ frontend/src/responsive.css
 
 Ele contém regras CSS que modificam a apresentação dos componentes conforme a largura disponível.
 
-O arquivo é importado globalmente pelo ponto de entrada do React:
-
-```javascript
-import "./index.css";
-import "./responsive.css";
-```
-
-Assim, os ajustes responsivos podem ser aplicados às diferentes páginas da aplicação.
+O arquivo é importado globalmente pelo ponto de entrada do React, conforme a configuração do frontend.
 
 ### 2. Media Queries
 
-Foram utilizadas media queries para aplicar estilos específicos conforme o tamanho da tela.
+As media queries permitem aplicar estilos específicos conforme o tamanho da tela.
 
 Exemplo:
 
 ```css
 @media (max-width: 768px) {
-    /* Ajustes para celulares e tablets */
+  /* Ajustes para celulares e tablets */
 }
 ```
 
@@ -997,39 +1051,37 @@ Para telas ainda menores:
 
 ```css
 @media (max-width: 640px) {
-    /* Ajustes adicionais */
+  /* Ajustes adicionais */
 }
 ```
 
-As regras permitem reorganizar os elementos, modificar espaçamentos, ajustar larguras e melhorar a navegação em dispositivos móveis.
-
-### 3. Adaptações realizadas
+### 3. Adaptações da interface
 
 | Elemento | Adaptação |
 |---|---|
 | Menu lateral | Ajustes para navegação em telas menores. |
 | Conteúdo principal | Melhor aproveitamento da largura disponível. |
 | Dashboard | Reorganização dos cartões estatísticos. |
-| Gráficos | Apresentação em uma única coluna em telas menores. |
+| Gráficos | Apresentação em colunas adequadas à tela. |
 | Formulários | Campos adaptados à largura do dispositivo. |
-| Botões | Áreas de toque maiores. |
+| Botões | Áreas de toque adequadas. |
 | Modais | Dimensões e posicionamento adaptados. |
 | Tabelas | Rolagem horizontal ou apresentação em cartões, conforme o componente. |
 | Paginação | Ajustes para facilitar a navegação. |
-| Cabeçalhos | Redução e reorganização de espaçamentos. |
+| Cabeçalhos | Reorganização de espaçamentos. |
 
 ### 4. Configuração do viewport
 
-No arquivo `frontend/index.html`, foi utilizada a configuração:
+No arquivo `frontend/index.html`, a configuração de viewport deve permitir que a página utilize a largura real do dispositivo.
+
+Exemplo:
 
 ```html
 <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+  name="viewport"
+  content="width=device-width, initial-scale=1.0, viewport-fit=cover"
 />
 ```
-
-Essa configuração informa ao navegador que a página deve utilizar a largura real do dispositivo, evitando que o conteúdo seja apresentado como uma página de desktop reduzida.
 
 ### 5. Resultado esperado
 
@@ -1043,36 +1095,49 @@ A responsividade não cria uma segunda aplicação. O mesmo frontend atende aos 
 
 ## 📲 Progressive Web App (PWA)
 
-O Petonline24h possui a base de um **Progressive Web App (PWA)**: manifesto, ícones e metadados que permitem a instalação em dispositivos compatíveis, com abertura em janela independente, semelhante a um aplicativo convencional.
+O Petonline24h possui configuração de **Progressive Web App (PWA)** por meio do `vite-plugin-pwa`.
 
-**Estado atual:** o projeto ainda **não possui Service Worker nem cache offline**. A dependência `vite-plugin-pwa` está instalada, mas não está configurada no `vite.config.js`.
+O projeto utiliza um manifesto próprio e gera um Service Worker durante a compilação de produção.
 
-### 1. Recursos implementados
+### 1. Recursos configurados
 
-- Manifesto da aplicação (`manifest.webmanifest`).
-- Ícones de 192 × 192 e 512 × 512 pixels e ícone para dispositivos Apple.
+- Manifesto `manifest.webmanifest`.
+- Ícones de 192 × 192 e 512 × 512 pixels.
+- Ícone Apple Touch.
 - Exibição em modo `standalone`.
-- Cor de tema e metadados para dispositivos móveis no `index.html`.
-- Página inicial do aplicativo instalado direcionada para `/login`.
+- Service Worker gerado pelo `vite-plugin-pwa`.
+- Workbox para gerenciamento do pré-cache de recursos estáticos.
+- Atualização automática do Service Worker (`registerType: 'autoUpdate'`).
+- Navegação com fallback para `index.html`, adequada à aplicação com rotas do React.
+- Limpeza de caches antigos do Workbox.
 
-### 2. Tecnologias utilizadas
-
-| Tecnologia | Finalidade |
-|---|---|
-| Web App Manifest | Descrição e configuração da aplicação instalável. |
-
-**Não implementado ainda:** Service Worker, cache de arquivos estáticos (Workbox) e atualização automática do cache.
-
-### 3. Arquivos relacionados
+### 2. Arquivos relacionados
 
 | Arquivo | Finalidade |
 |---|---|
-| `frontend/public/manifest.webmanifest` | Define os dados da aplicação. |
+| `frontend/public/manifest.webmanifest` | Define nome, descrição, rota inicial, cores e ícones do PWA. |
 | `frontend/public/icon-192.png` | Ícone de 192 × 192 pixels. |
 | `frontend/public/icon-512.png` | Ícone de 512 × 512 pixels. |
 | `frontend/public/apple-touch-icon.png` | Ícone para dispositivos Apple. |
-| `frontend/index.html` | Referencia o manifesto e os ícones. |
-| `frontend/src/pages/Dashboard/Dashboard.jsx` | Verifica a existência da sessão antes de apresentar o dashboard. |
+| `frontend/vite.config.js` | Configura o `vite-plugin-pwa`, o Workbox e o servidor Vite. |
+| `frontend/dist/sw.js` | Service Worker gerado durante o build. |
+| `frontend/dist/workbox-*.js` | Arquivo auxiliar gerado pelo Workbox. |
+| `frontend/dist/manifest.webmanifest` | Cópia do manifesto incluída na versão de produção. |
+
+Os arquivos dentro de `dist/` são gerados pelo comando `npm run build`. Normalmente, essa pasta não precisa ser versionada no Git, pois pode ser recriada a partir do código-fonte.
+
+### 3. Configuração do Vite
+
+O arquivo `frontend/vite.config.js` registra os plugins React e PWA.
+
+A configuração do PWA utiliza:
+
+- `registerType: 'autoUpdate'` para atualizar automaticamente o Service Worker.
+- `injectRegister: 'auto'` para injetar o registro do Service Worker.
+- `manifest: false` porque o projeto já mantém o manifesto em `public/manifest.webmanifest`.
+- `globPatterns` para definir os tipos de arquivos estáticos incluídos no pré-cache.
+- `navigateFallback: 'index.html'` para permitir o fallback das rotas da aplicação.
+- `cleanupOutdatedCaches: true` para remover caches antigos.
 
 ### 4. Manifesto da aplicação
 
@@ -1086,53 +1151,69 @@ contém as informações necessárias para identificar e configurar a aplicaçã
 
 Entre as propriedades utilizadas estão:
 
-| Propriedade | Finalidade |
+| Propriedade | Valor / finalidade |
 |---|---|
-| `name` | Nome completo da aplicação. |
-| `short_name` | Nome reduzido. |
+| `name` | Nome completo: `PetOnline 24h`. |
+| `short_name` | Nome reduzido: `PetOnline`. |
 | `description` | Descrição do sistema. |
-| `lang` | Idioma da aplicação. |
-| `start_url` | Endereço inicial ao abrir o aplicativo. |
-| `scope` | Escopo de navegação. |
-| `display` | Modo de exibição. |
-| `background_color` | Cor de fundo. |
-| `theme_color` | Cor principal do tema. |
-| `icons` | Ícones da aplicação. |
+| `lang` | `pt-BR`. |
+| `start_url` | `/login`. |
+| `scope` | `/`. |
+| `display` | `standalone`. |
+| `background_color` | Cor de fundo da aplicação. |
+| `theme_color` | `#0E7C93`. |
+| `icons` | Ícones de 192 × 192 e 512 × 512 pixels. |
 
-O modo `standalone` permite abrir a aplicação sem a apresentação tradicional da barra de endereço do navegador, conforme o suporte do dispositivo.
+A rota inicial `/login` direciona a abertura do aplicativo para a tela de login.
 
-### 5. Service Worker e cache (pendente)
+O acesso às demais páginas depende da autenticação e das permissões implementadas no sistema.
 
-Ainda não há Service Worker registrado no projeto. Por isso, a aplicação **não funciona offline** e os arquivos não são armazenados em cache pelo PWA.
+### 5. Pré-cache e funcionamento offline
 
-Para implementar, seria necessário configurar o `vite-plugin-pwa` no `vite.config.js` (já instalado como dependência).
+O Service Worker e a configuração do Workbox para pré-cache de arquivos estáticos estão implementados.
 
-Mesmo com o cache de arquivos estáticos, as operações que dependem do backend, da autenticação ou do banco de dados continuariam exigindo comunicação com a API.
+Isso permite que recursos incluídos no pré-cache possam ser disponibilizados pelo cache após uma visita bem-sucedida e a instalação do Service Worker.
 
-### 6. Atualizações automáticas (pendente)
+Isso **não significa que todas as funcionalidades funcionem offline**.
 
-Sem Service Worker, não há atualização automática de cache. A cada acesso, o navegador carrega os arquivos mais recentes do servidor.
+Operações que dependem da API FastAPI, do banco MySQL, de autenticação ou de serviços externos continuam exigindo conexão com esses serviços.
 
-### 7. Autenticação ao abrir o aplicativo
+O funcionamento offline de fluxos completos, sincronização posterior e tratamento de operações sem conexão não deve ser considerado implementado sem testes específicos.
 
-O manifesto utiliza a rota de login como ponto de entrada da aplicação.
+### 6. Atualização do aplicativo
 
-Além disso, o dashboard verifica se existe um usuário autenticado e um token armazenado.
+A configuração `registerType: 'autoUpdate'` permite que o mecanismo do PWA atualize o Service Worker quando uma nova versão estiver disponível.
 
-Quando a sessão não está disponível, o usuário é redirecionado para a página de login, evitando que a aplicação permaneça indefinidamente na tela de carregamento do dashboard.
+O Workbox também está configurado para limpar caches antigos.
 
-### 8. Como gerar a versão de produção
+### 7. Como gerar e verificar a versão de produção
 
-Entre na pasta do frontend:
+Na pasta `frontend`, execute:
 
 ```bash
-cd frontend
+npm install
+npm run build
 ```
 
-Gere a compilação:
+O build deve gerar, entre outros, os seguintes arquivos:
 
-```bash
-npm run build
+```text
+frontend/dist/
+├── index.html
+├── manifest.webmanifest
+├── sw.js
+├── workbox-*.js
+├── icon-192.png
+├── icon-512.png
+└── apple-touch-icon.png
+```
+
+Para verificar o Service Worker no Windows (CMD), estando dentro da pasta `frontend`:
+
+```cmd
+dir dist\sw.js
+dir dist\workbox-*.js
+dir dist\manifest.webmanifest
 ```
 
 Para testar a versão compilada localmente:
@@ -1141,68 +1222,69 @@ Para testar a versão compilada localmente:
 npm run preview -- --host 0.0.0.0
 ```
 
-O Vite Preview disponibiliza a versão compilada, normalmente na porta `4173`.
+O Vite Preview normalmente utiliza a porta `4173`. Mantenha o terminal aberto enquanto estiver testando.
 
-O navegador poderá utilizar o manifesto para testar a instalação.
+### 8. Instalação em dispositivos compatíveis
 
-### 9. Como instalar
+**Android:**
 
-**Em computadores:**
-
-1. Abra o sistema em um navegador compatível.
-2. Utilize a opção de instalação disponibilizada pelo navegador.
-3. Confirme a instalação.
-4. Abra o Petonline24h pelo ícone criado.
-
-**Em dispositivos Android:**
-
-1. Abra o endereço do sistema no navegador compatível.
+1. Abra o endereço do sistema em um navegador compatível.
 2. Acesse o menu do navegador.
 3. Selecione a opção de instalar aplicativo ou adicionar à tela inicial, conforme o navegador.
 4. Confirme a instalação.
 
-**Em dispositivos iPhone:**
+**iPhone:**
 
 1. Abra o sistema no Safari.
 2. Selecione o botão de compartilhamento.
 3. Escolha a opção de adicionar à tela de início, quando disponível.
 4. Confirme a operação.
 
-### 10. Requisitos para disponibilização em produção
+**Computadores:**
 
-Para disponibilizar a instalação PWA pela internet, é necessário:
+1. Abra o sistema em um navegador compatível.
+2. Utilize a opção de instalação disponibilizada pelo navegador.
+3. Confirme a instalação.
 
-- Hospedar o frontend em um endereço acessível.
-- Utilizar HTTPS.
-- Configurar corretamente o manifesto.
-- Disponibilizar os ícones.
-- Configurar e registrar um Service Worker, caso se deseje cache e funcionamento offline (ainda não implementado).
-- Configurar a URL de produção da API.
-- Autorizar a origem do frontend no CORS do backend.
+### 9. Requisitos para disponibilização em produção
 
-O acesso por HTTP em endereços de rede local pode ser utilizado para testar a interface, mas não oferece, em geral, o contexto seguro necessário para o Service Worker. `localhost` é uma exceção reconhecida pelos navegadores.
+Para disponibilizar o PWA pela internet:
+
+- Hospede o frontend em um endereço acessível.
+- Utilize HTTPS. Para instalação e Service Worker, navegadores normalmente exigem um contexto seguro; `localhost` é uma exceção para desenvolvimento.
+- Configure corretamente o manifesto e os caminhos dos ícones.
+- Gere e publique os arquivos de build, incluindo `sw.js` e o arquivo Workbox.
+- Configure a URL de produção da API.
+- Autorize a origem do frontend no CORS do backend.
+- Teste a instalação, a atualização e os recursos em cache nos navegadores e dispositivos desejados.
+
+O acesso por HTTP em um endereço IP da rede local pode permitir testar a interface, mas não deve ser considerado equivalente a uma publicação HTTPS para instalação PWA.
 
 ---
 
 ## 🧪 Testes Automatizados
 
-Os testes automatizados do backend estão organizados na pasta:
+Os testes automatizados do backend utilizam **Pytest**.
+
+Os testes ficam organizados na pasta:
 
 ```text
 tests/
 ```
 
-O projeto utiliza Pytest para executar os testes.
-
 ### Categorias de testes
 
-Os testes estão organizados em três categorias:
+A classificação deve acompanhar os arquivos que realmente existem no repositório.
 
-| Categoria | Diretório | Objetivo |
-|---|---|---|
-| Unitários | `tests/unitarios/` | Verificar funções e regras de negócio isoladamente. |
-| Integração | `tests/integracao/` | Verificar a comunicação entre componentes e endpoints. |
-| Funcionais | `tests/funcionais/` | Verificar fluxos completos de utilização do sistema. |
+Os testes que utilizam `TestClient` do FastAPI para chamar endpoints, preparar banco de dados de teste e verificar respostas integram componentes da aplicação e são, em geral, **testes de integração**. Eles não devem ser descritos como testes unitários apenas por utilizarem Pytest.
+
+| Tipo | O que verifica |
+|---|---|
+| Unitários | Funções, métodos ou regras isoladas, com dependências controladas ou simuladas. |
+| Integração | Comunicação entre rotas, serviços, repositórios e banco de dados de teste. |
+| Funcionais | Fluxos de uso completos, avaliados a partir do comportamento observado pelo usuário. |
+
+Crie ou mantenha diretórios separados (`tests/unitarios/`, `tests/integracao/` e `tests/funcionais/`) somente quando os respectivos testes estiverem implementados e organizados neles.
 
 ### Executar todos os testes
 
@@ -1224,25 +1306,25 @@ pytest -v
 pytest tests/nome_do_arquivo.py -v
 ```
 
-### Executar cada categoria
+### Executar os testes de uma pasta
+
+Quando o diretório existir:
 
 ```bash
-# Testes unitários
-python -m pytest tests/unitarios -v
-
-# Testes de integração
-python -m pytest tests/integracao -v
-
-# Testes funcionais
-python -m pytest tests/funcionais -v
-
-# Todos os testes
-python -m pytest -v
+python -m pytest tests/nome_da_categoria -v
 ```
 
-**Observação:** os testes de integração e funcionais que utilizam requisições HTTP externas precisam que o backend esteja em execução. Alguns testes funcionais também dependem de variáveis de ambiente específicas.
+### Executar com cobertura
+
+Caso o `pytest-cov` esteja instalado:
+
+```bash
+pytest --cov=backend --cov-report=term-missing
+```
 
 Os testes auxiliam na verificação do comportamento das funcionalidades, das regras de negócio e dos endpoints da aplicação.
+
+**Observação:** testes que utilizam banco de dados de teste devem configurar corretamente suas dependências e não devem modificar o banco de dados real utilizado pela aplicação.
 
 ---
 
@@ -1260,7 +1342,7 @@ O frontend utiliza **ESLint** e **Prettier**.
 | Prettier | Padronizar automaticamente a formatação dos arquivos. |
 | eslint-plugin-react | Aplicar regras específicas para React. |
 | eslint-plugin-react-hooks | Verificar boas práticas na utilização dos Hooks. |
-| eslint-plugin-unused-imports | Identificar e remover imports não utilizados. |
+| eslint-plugin-unused-imports | Identificar imports não utilizados. |
 
 Comandos executados na pasta `frontend`:
 
@@ -1279,7 +1361,12 @@ npm run format:check
 
 # Verificar a compilação do frontend
 npm run build
+
+# Auditar vulnerabilidades conhecidas nas dependências
+npm audit
 ```
+
+O resultado da auditoria `npm audit` pode mudar conforme novas vulnerabilidades são identificadas e as dependências são atualizadas. Em uma verificação realizada durante o desenvolvimento, o projeto apresentou zero vulnerabilidades; execute novamente o comando para consultar a situação atual.
 
 ### Backend
 
@@ -1356,12 +1443,15 @@ Caso necessário, confira as mensagens de erro apresentadas pelo Vite.
 
 Confira:
 
-- Se computador e celular estão na mesma rede.
+- Se o computador e o celular conseguem se comunicar pela rede local.
 - Se o endereço IPv4 utilizado está correto.
 - Se o frontend foi iniciado com `--host 0.0.0.0`.
 - Se o backend está aceitando conexões externas.
 - Se o firewall permite as conexões.
-- Se o CORS autoriza a origem do celular.
+- Se o CORS autoriza a origem do frontend.
+- Se a rede institucional não possui isolamento entre dispositivos.
+
+**Observação:** o computador pode estar conectado por cabo Ethernet e o celular por Wi-Fi. Isso não impede o acesso por si só. O importante é que a rede permita a comunicação entre os dispositivos.
 
 ### 6. PWA não apresenta a opção de instalação
 
@@ -1369,27 +1459,35 @@ Confira:
 
 - Se o manifesto está acessível.
 - Se os ícones existem e possuem os caminhos corretos.
-- Se o navegador exige Service Worker para oferecer a instalação (o projeto ainda não possui um).
+- Se o arquivo `sw.js` foi gerado.
+- Se o Service Worker está sendo servido corretamente.
 - Se a versão de produção foi compilada.
 - Se o sistema está sendo acessado em um contexto seguro, normalmente HTTPS ou localhost.
 - Se o navegador oferece suporte aos requisitos de instalação.
 
 ### 7. O link de recuperação de senha não chega
 
-Confira, nesta ordem:
+Confira:
 
-- **Terminal do backend:** sem `SMTP_HOST` no `.env`, nenhum e-mail é enviado. O link aparece no terminal, na linha `SMTP_HOST não configurado. Link de redefinição para ...`.
-- **Erro de envio:** se aparecer `Falha ao enviar e-mail de redefinição de senha`, leia o final da mensagem.
-- **`SMTPAuthenticationError`:** no Gmail, use uma senha de app em `SMTP_PASSWORD`, e não a senha normal da conta.
-- **`timed out` ou `Connection unexpectedly closed`:** algumas redes ou antivírus bloqueiam a porta `587`. Use `SMTP_PORT=465`.
-- **Pedidos seguidos:** há um intervalo de 60 segundos entre pedidos do mesmo usuário. Aguarde 1 minuto.
-- **E-mail não cadastrado:** a tela responde igual nesse caso, por segurança, e nenhum e-mail é enviado.
+- **Terminal do backend:** sem `SMTP_HOST` no `.env`, nenhum e-mail é enviado. No ambiente de desenvolvimento, o link pode aparecer no terminal.
+- **Erro de envio:** se aparecer uma falha ao enviar o e-mail de redefinição de senha, confira a mensagem apresentada no terminal.
+- **Erro de autenticação SMTP:** no Gmail, utilize uma senha de app em `SMTP_PASSWORD`, e não a senha normal da conta.
+- **Erro de conexão:** verifique a porta SMTP e se a rede permite a comunicação com o servidor.
+- **Pedidos seguidos:** há um intervalo entre solicitações. Aguarde antes de solicitar novamente.
+- **E-mail não cadastrado:** a tela pode responder da mesma maneira por segurança, sem revelar se existe uma conta.
 - **Caixa de spam:** verifique a pasta de spam.
-- **Erro 500 ao pedir o link:** confirme se a migração foi aplicada com `alembic upgrade head`.
+- **Erro ao solicitar o link:** confira se as migrações foram aplicadas.
 
 ### 8. Vite: "Failed to resolve import"
 
-O arquivo indicado no erro não existe no caminho esperado. Confira o nome, as letras maiúsculas e a pasta do arquivo dentro de `frontend/src/`.
+O arquivo indicado no erro não existe no caminho esperado.
+
+Confira:
+
+- O nome do arquivo.
+- As letras maiúsculas e minúsculas.
+- A pasta onde o arquivo está localizado.
+- Se o caminho do import está correto.
 
 ### 9. Erros ao executar `alembic upgrade head`
 
@@ -1400,9 +1498,9 @@ alembic current
 alembic heads
 ```
 
-- **`Table '...' already exists`:** a tabela já existe, mas o Alembic não sabe disso. Veja [Banco que já tem tabelas](#banco-que-já-tem-tabelas) e use `alembic stamp`.
-- **`Can't locate revision`:** faltam arquivos de migração na pasta `alembic/versions/`. Execute `git pull` e confira se todos os arquivos foram baixados.
-- **`Multiple head revisions are present`:** existem duas migrações finais. Execute `alembic merge heads -m "merge"` e depois `alembic upgrade head`.
+- **`Table '...' already exists`:** verifique se a tabela já existe e se o histórico do Alembic corresponde à estrutura atual do banco.
+- **`Can't locate revision`:** confira se os arquivos de migração estão presentes em `alembic/versions/`.
+- **`Multiple head revisions are present`:** verifique as migrações e avalie a criação de uma migração de junção.
 - **`Access denied` ou `Can't connect to MySQL`:** confira o `.env` e se o MySQL está em execução.
 - **`Unknown database 'veterinaria'`:** crie o banco antes de executar as migrações.
 
@@ -1519,7 +1617,7 @@ A integração entre frontend e backend permite que as operações sejam realiza
 
 As configurações de rede local possibilitam acessar o sistema por computadores, celulares e tablets conectados à mesma rede. A responsividade adapta a interface às dimensões dos dispositivos, proporcionando uma navegação mais adequada em telas menores.
 
-Além disso, a implementação de recursos PWA permite instalar o Petonline24h em dispositivos compatíveis, oferecendo uma experiência semelhante à de um aplicativo, com ícone próprio e abertura independente do navegador. O cache offline por Service Worker permanece como evolução futura.
+Além disso, a configuração PWA permite instalar o Petonline24h em dispositivos compatíveis, oferecendo uma experiência semelhante à de um aplicativo, com ícone próprio, abertura independente do navegador e pré-cache de recursos estáticos pelo Service Worker. As operações que dependem da API e do banco de dados continuam exigindo conectividade.
 
 Dessa forma, o projeto reúne conhecimentos de desenvolvimento frontend, backend, banco de dados, autenticação, arquitetura de software, responsividade, integração de sistemas e tecnologias web modernas.
 
